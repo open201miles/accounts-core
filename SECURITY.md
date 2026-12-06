@@ -11,7 +11,7 @@
 
 Do not open a public issue for a security vulnerability. Use GitHub Private Vulnerability
 Reporting at:
-[New repository security advisory](https://github.com/ellmos-ai/accounts-core/security/advisories/new)
+[New repository security advisory](https://github.com/open201miles/accounts-core/security/advisories/new)
 
 Alternatively, contact the maintainers directly via:
 - `security@open-bricks.org` (Umbrella organization)
@@ -24,7 +24,7 @@ credentials, private bank details, or live database dumps.
 
 Für Sicherheitslücken darf kein öffentliches Issue angelegt werden. Verwende
 GitHub Private Vulnerability Reporting unter:
-[New repository security advisory](https://github.com/ellmos-ai/accounts-core/security/advisories/new)
+[New repository security advisory](https://github.com/open201miles/accounts-core/security/advisories/new)
 
 Alternativ können Sicherheitsberichte direkt an die folgenden Adressen gesendet werden:
 - `security@open-bricks.org` (Dachorganisation)

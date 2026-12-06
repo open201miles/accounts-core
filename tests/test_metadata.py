@@ -35,16 +35,16 @@ def test_pyproject_structure_and_pep621_urls():
     assert "Programming Language :: Python :: 3.13" in classifiers
 
     urls = project.get("urls", {})
-    assert urls.get("Homepage") == "https://github.com/ellmos-ai/accounts-core"
-    assert urls.get("Repository") == "https://github.com/ellmos-ai/accounts-core"
-    assert urls.get("Documentation") == "https://github.com/ellmos-ai/accounts-core#readme"
-    assert urls.get("Issues") == "https://github.com/ellmos-ai/accounts-core/issues"
-    assert urls.get("Changelog") == "https://github.com/ellmos-ai/accounts-core/blob/main/CHANGELOG.md"
-    assert urls.get("Contributing") == "https://github.com/ellmos-ai/accounts-core/blob/main/CONTRIBUTING.md"
-    assert urls.get("Security") == "https://github.com/ellmos-ai/accounts-core/blob/main/SECURITY.md"
-    assert urls.get("Third-Party Licenses") == "https://github.com/ellmos-ai/accounts-core/blob/main/THIRD_PARTY_LICENSES.md"
-    assert urls.get("Notice") == "https://github.com/ellmos-ai/accounts-core/blob/main/NOTICE"
-    assert urls.get("LLM Ready") == "https://raw.githubusercontent.com/ellmos-ai/accounts-core/main/llms.txt"
+    assert urls.get("Homepage") == "https://github.com/open201miles/accounts-core"
+    assert urls.get("Repository") == "https://github.com/open201miles/accounts-core"
+    assert urls.get("Documentation") == "https://github.com/open201miles/accounts-core#readme"
+    assert urls.get("Issues") == "https://github.com/open201miles/accounts-core/issues"
+    assert urls.get("Changelog") == "https://github.com/open201miles/accounts-core/blob/main/CHANGELOG.md"
+    assert urls.get("Contributing") == "https://github.com/open201miles/accounts-core/blob/main/CONTRIBUTING.md"
+    assert urls.get("Security") == "https://github.com/open201miles/accounts-core/blob/main/SECURITY.md"
+    assert urls.get("Third-Party Licenses") == "https://github.com/open201miles/accounts-core/blob/main/THIRD_PARTY_LICENSES.md"
+    assert urls.get("Notice") == "https://github.com/open201miles/accounts-core/blob/main/NOTICE"
+    assert urls.get("LLM Ready") == "https://raw.githubusercontent.com/open201miles/accounts-core/main/llms.txt"
     assert urls.get("Parent Organization") == "https://github.com/ellmos-ai"
     assert urls.get("Umbrella Ecosystem") == "https://github.com/open-bricks"
 
@@ -140,7 +140,7 @@ def test_security_policy_slas_and_contacts():
     assert "lukas@open-bricks.org" in content
 
     # Advisory URL & Architecture
-    assert "https://github.com/ellmos-ai/accounts-core/security/advisories/new" in content
+    assert "https://github.com/open201miles/accounts-core/security/advisories/new" in content
     assert "Local-First & Zero-Egress" in content
     assert "User-Mode Non-Elevation" in content
 
@@ -437,7 +437,7 @@ def test_pep621_llm_ready_url_and_ruff_lint():
 
     urls = data.get("project", {}).get("urls", {})
     assert "LLM Ready" in urls
-    assert urls["LLM Ready"] == "https://raw.githubusercontent.com/ellmos-ai/accounts-core/main/llms.txt"
+    assert urls["LLM Ready"] == "https://raw.githubusercontent.com/open201miles/accounts-core/main/llms.txt"
 
     lint = data.get("tool", {}).get("ruff", {}).get("lint", {})
     assert "select" in lint

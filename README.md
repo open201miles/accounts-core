@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.4-blue.svg" alt="Version 0.1.4"></a>
-  <a href="https://github.com/ellmos-ai/accounts-core/actions/workflows/ci.yml"><img src="https://github.com/ellmos-ai/accounts-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/open201miles/accounts-core/actions/workflows/ci.yml"><img src="https://github.com/open201miles/accounts-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="tests/"><img src="https://img.shields.io/badge/tests-81%20passed%20%7C%208%20skipped-brightgreen.svg" alt="Tests"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Contributing-Welcome-brightgreen.svg" alt="Contributing: Welcome"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg" alt="Python"></a>
@@ -290,7 +290,7 @@ Python 3.10+, zero runtime dependencies.
 Copy the following prompt into your coding agent (Claude Code, Codex, Gemini CLI, Cursor) to install and verify `accounts-core` locally:
 
 ```text
-Read https://github.com/ellmos-ai/accounts-core (README.md and llms.txt)
+Read https://github.com/open201miles/accounts-core (README.md and llms.txt)
 and install accounts-core on my system.
 1. Check prerequisites (Python >= 3.10, zero external runtime dependencies) and explain what will be installed before running commands.
 2. Clone the repository or install it in an isolated virtual environment (`pip install -e .`), without modifying unrelated projects or global system packages.
@@ -383,10 +383,10 @@ read-only view. No source id or unmasked bank identifier is written.
 | Repository | Role in Ecosystem | Integration Point |
 |---|---|---|
 | [bach](https://github.com/ellmos-ai/bach) | Primary Financial Monolith / Consumer | Source of bank account records (`bach.db`), CAMT ingestion trigger |
-| [sqlite-transit-sync](https://github.com/ellmos-ai/sqlite-transit-sync) | Offline SQLite Sync Engine | Transports read-only account snapshots between hosts |
+| [sqlite-transit-sync](https://github.com/open201miles/sqlite-transit-sync) | Offline SQLite Sync Engine | Transports read-only account snapshots between hosts |
 | [assistant-core](https://github.com/ellmos-ai/assistant-core) | Domain Core for LLM Assistant State | Companion core module sharing architectural wave-1 pattern |
-| [open-ocean](https://github.com/ellmos-ai/open-ocean) | Local Personal Finance & Budget Companion | Downstream consumer reading privacy-safe account snapshots |
-| [report-forge](https://github.com/ellmos-ai/report-forge) | Deterministic Reporting Engine | Generates account statements & reports from snapshots |
+| [open-ocean](https://github.com/open201miles/201miles-adaptive-installer) | Local Personal Finance & Budget Companion | Downstream consumer reading privacy-safe account snapshots |
+| [report-forge](https://github.com/open201miles/report-forge) | Deterministic Reporting Engine | Generates account statements & reports from snapshots |
 | [open-bricks](https://github.com/open-bricks) | Umbrella Open Source Initiative | Architectural governance, standards, and packaging |
 
 ---
@@ -466,7 +466,7 @@ We take security and data privacy seriously:
   - `security@ellmos.ai`
   - `support@lukasgeiger.com`
   - `lukas@open-bricks.org`
-- **Private Advisory:** Disclosures can be submitted via [GitHub Security Advisories](https://github.com/ellmos-ai/accounts-core/security/advisories/new).
+- **Private Advisory:** Disclosures can be submitted via [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
 
 ---
 
