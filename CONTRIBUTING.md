@@ -37,7 +37,7 @@ Thank you for your interest in contributing to **accounts-core**!
   - Linting: `ruff check src tests`
   - Automated test suite: `pytest -ra -v` (100% green required)
   - Git whitespace hygiene: `git diff --check`
-- **Security Vulnerabilities**: Please do not report security vulnerabilities publicly. Follow our [SECURITY.md](SECURITY.md) guidelines for responsible disclosure (48h response SLA) via `security@ellmos.ai`, `security@open-bricks.org`, `support@lukasgeiger.com`, or `lukas@open-bricks.org`.
+- **Security Vulnerabilities**: Please do not report security vulnerabilities publicly. Follow our [SECURITY.md](SECURITY.md) guidelines for responsible disclosure (48h response target) via GitHub Private Vulnerability Reporting <https://github.com/open201miles/accounts-core/security/advisories/new>; if that form is unavailable, use the detail-free fallback described there. There is no monitored security mailbox.
 
 ### Statutory Notice (§ 521 BGB)
 
@@ -78,7 +78,7 @@ Vielen Dank für Ihr Interesse an einer Mitarbeit an **accounts-core**!
   - Linter: `ruff check src tests`
   - Testsuite: `pytest -ra -v` (100% grün erforderlich)
   - Whitespace-Prüfung: `git diff --check`
-- **Sicherheitsmeldungen**: Sicherheitslücken bitte nicht öffentlich melden, sondern gemäß [SECURITY.md](SECURITY.md) vertraulich einreichen (48h Reaktions-SLA) an `security@ellmos.ai`, `security@open-bricks.org`, `support@lukasgeiger.com` oder `lukas@open-bricks.org`.
+- **Sicherheitsmeldungen**: Sicherheitslücken bitte nicht öffentlich melden, sondern gemäß [SECURITY.md](SECURITY.md) vertraulich einreichen (48h-Reaktionsziel) über GitHub Private Vulnerability Reporting <https://github.com/open201miles/accounts-core/security/advisories/new>; ist das Formular nicht verfügbar, gilt der dort beschriebene detailfreie Ausweichweg. Es gibt kein überwachtes Sicherheitspostfach.
 
 ### Gesetzlicher Haftungsausschluss (§ 521 BGB)
 
