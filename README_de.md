@@ -462,11 +462,7 @@ Sicherheit und Datenschutz haben oberste Priorität:
 
 - **Reaktionszeit (SLA):** Erste Rückmeldung auf Sicherheitsmeldungen innerhalb von **48 Stunden**.
 - **Triage-Garantie:** Bestätigung des Triage- und Behebungsplans innerhalb von **5 Werktagen**.
-- **Sicherheitskontakte:**
-  - `security@open-bricks.org`
-  - `security@ellmos.ai`
-  - `support@lukasgeiger.com`
-  - `lukas@open-bricks.org`
+- **Sicherheitskontakte:** keine per E-Mail (kein überwachtes Postfach); GitHub Private Vulnerability Reporting oder den detailfreien Ausweichweg aus `SECURITY.md` nutzen.
 - **Vertrauliche Meldung:** Einreichung über [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
 
 ---

@@ -133,11 +133,10 @@ def test_security_policy_slas_and_contacts():
     assert "5 business days" in content
     assert "5 Werktagen" in content
 
-    # Contacts
-    assert "security@open-bricks.org" in content
-    assert "security@ellmos.ai" in content
-    assert "support@lukasgeiger.com" in content
-    assert "lukas@open-bricks.org" in content
+    # Contacts: no dead mailboxes; detail-free fallback while PVR is disabled (EN + DE)
+    for dead in ("security@open-bricks.org", "security@ellmos.ai", "support@lukasgeiger.com", "lukas@open-bricks.org"):
+        assert dead not in content
+    assert content.count("title=Security%20contact%20request") == 2
 
     # Advisory URL & Architecture
     assert "https://github.com/open201miles/accounts-core/security/advisories/new" in content
@@ -916,7 +915,8 @@ def test_contributing_bilingual_invariants_and_sla():
         assert inv in content, f"Missing invariant {inv} in CONTRIBUTING.md"
     assert "RunAsInvoker" in content
     assert "521 BGB" in content
-    assert "security@ellmos.ai" in content
+    assert "security@ellmos.ai" not in content
+    assert "security/advisories/new" in content
     assert "T-20260920-167562623" in content
 
 

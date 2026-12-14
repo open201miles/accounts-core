@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security Contact Fallback (2026-12-14)
+
+- **Undeliverable contact addresses removed:** `SECURITY.md` (EN/DE), `CONTRIBUTING.md`, `README.md` and `README_de.md` no longer name the retired security and maintainer mailboxes. Reports go through GitHub Private Vulnerability Reporting; while that form is not enabled, a detail-free "Security contact request" issue is the fallback. Response times are best-effort targets, not a contractual SLA. Contract tests assert the new wording. Older changelog entries stay historical.
+
 ### CI Matrix- & Auto-Assign-Härtung, Pip-Dependabot, Package Build Gate & Vertragstest-Erweiterung (Pfad A Stand 2026-11-08)
 
 - **Auto-Assign Workflow Bot-Guard**:

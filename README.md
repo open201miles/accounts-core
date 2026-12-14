@@ -461,11 +461,7 @@ We take security and data privacy seriously:
 
 - **Response SLA:** Vulnerability disclosures receive initial response within **48 hours**.
 - **Triage Commitment:** Triage and mitigation timeline confirmed within **5 business days**.
-- **Security Contacts:**
-  - `security@open-bricks.org`
-  - `security@ellmos.ai`
-  - `support@lukasgeiger.com`
-  - `lukas@open-bricks.org`
+- **Security Contacts:** none by e-mail (no monitored mailbox); use GitHub Private Vulnerability Reporting or the detail-free fallback in `SECURITY.md`.
 - **Private Advisory:** Disclosures can be submitted via [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
 
 ---
