@@ -218,7 +218,7 @@ sequenceDiagram
 | **Fehlerbehandlung** | Typisierte Ausnahmen der Standardbibliothek | `INV-ACC-08` |
 | **Rechtemodell** | `RunAsInvoker` (unprivilegierter Benutzermodus) | `INV-ACC-09` |
 | **Laufzeit-Abhängigkeiten** | Null externe Abhängigkeiten (100% Python-Stdlib) | `INV-ACC-04` |
-| **Sicherheitsgovernance** | Formelle 48h-Reaktionszeit & Advisory-Prozess | `INV-ACC-10` |
+| **Sicherheitsgovernance** | Angestrebte 48h-Reaktionszeit & Advisory-Prozess | `INV-ACC-10` |
 
 ---
 
@@ -267,7 +267,7 @@ Das Paket `accounts-core` erzwingt 10 architektonische Invarianten:
 | `INV-ACC-07` | Idempotent CAMT Balance Ingestion | Salden werden strikt über die normalisierte IBAN zugeordnet; liefert deterministische deutsche UTF-8 Rückmeldungen (`aktualisiert`, `unverändert`). |
 | `INV-ACC-08` | Deterministic Fail-Closed Error Handling | Typisierte Ausnahmen (`FileNotFoundError`, `ValueError`) werden bei ungültigen Pfaden oder Schema-Verletzungen ausgelöst; kein stiller Abbruch. |
 | `INV-ACC-09` | Unprivileged User-Mode Non-Elevation | Arbeitet streng nach dem `RunAsInvoker`-Prinzip; erfordert keinerlei Administrator- oder Root-Rechte auf allen Plattformen. |
-| `INV-ACC-10` | 48h Security Response & 5-Day Triage SLA | Formelle Rückmeldung bei Sicherheitsmeldungen innerhalb von 48 Stunden und Triage-Abschluss innerhalb von 5 Werktagen gemäß `SECURITY.md`. |
+| `INV-ACC-10` | 48h Security Response & 5-Day Triage SLA | Angestrebte Rückmeldung bei Sicherheitsmeldungen innerhalb von 48 Stunden und Triage-Abschluss innerhalb von 5 Werktagen gemäß `SECURITY.md`. |
 
 ---
 
@@ -457,7 +457,7 @@ Sicherheit und Datenschutz haben oberste Priorität:
 
 - **Reaktionszeit (SLA):** Erste Rückmeldung auf Sicherheitsmeldungen innerhalb von **48 Stunden**.
 - **Triage-Zielfrist:** Bestätigung des Triage- und Behebungsplans innerhalb von **5 Werktagen**.
-- **Sicherheitskontakte:** keine per E-Mail (kein überwachtes Postfach); GitHub Private Vulnerability Reporting oder den detailfreien Ausweichweg aus `SECURITY.md` nutzen.
+- **Sicherheitskontakte:** keine per E-Mail (kein überwachtes Postfach); GitHub Private Vulnerability Reporting oder den detailfreien Ausweichweg aus [`SECURITY.md`](SECURITY.md) nutzen.
 - **Vertrauliche Meldung:** Einreichung über [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
 
 ---
