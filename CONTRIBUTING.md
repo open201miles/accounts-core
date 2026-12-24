@@ -22,7 +22,7 @@ Thank you for your interest in contributing to **accounts-core**!
 7. **Idempotent CAMT Balance Ingestion (`INV-ACC-07`)**: CAMT balance ingestion matches accounts strictly by normalized IBAN and reports deterministic status feedback.
 8. **Deterministic Fail-Closed Error Handling (`INV-ACC-08`)**: Unexpected inputs or missing files raise typed standard exceptions without partial or dirty state writes.
 9. **RunAsInvoker User-Mode Non-Elevation (`INV-ACC-09`)**: Code must run purely in unprivileged user space. Never require root, sudo, administrator rights, or UAC elevation.
-10. **48h Security Response SLA (`INV-ACC-10`)**: Binding 48h response and 5-day triage SLA backed by contract test suite and responsible disclosure policies.
+10. **48h Security Response SLA (`INV-ACC-10`)**: Targeted 48h response and 5-day triage SLA backed by contract test suite and responsible disclosure policies.
 
 ### Version Freeze & Release Governance
 
@@ -63,7 +63,7 @@ Vielen Dank für Ihr Interesse an einer Mitarbeit an **accounts-core**!
 7. **Idempotente CAMT-Saldenübernahme (`INV-ACC-07`)**: CAMT-Salden werden anhand normalisierter IBANs zugeordnet und liefern deterministisches Rückmeldungs-Feedback.
 8. **Deterministisches Fail-Closed-Verhalten (`INV-ACC-08`)**: Unerwartete Eingaben oder fehlende Pfade werfen typisierte Standardausnahmen ohne inkonsistente Zwischenstände.
 9. **RunAsInvoker User-Mode (`INV-ACC-09`)**: Code wird ausschließlich ohne administrative Rechte ausgeführt. Keine Root-, Sudo- oder UAC-Elevation erforderlich.
-10. **48h Sicherheitsreaktions-SLA (`INV-ACC-10`)**: Verbindliche 48-Stunden-Erstantwort und 5-Tage-Triage gemäß Sicherheitsrichtlinie und Vertragstest-Prüfung.
+10. **48h Sicherheitsreaktions-SLA (`INV-ACC-10`)**: Angestrebte 48-Stunden-Erstantwort und 5-Tage-Triage gemäß Sicherheitsrichtlinie und Vertragstest-Prüfung.
 
 ### Versions-Freeze & Release-Governance
 

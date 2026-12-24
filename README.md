@@ -7,20 +7,15 @@
 <p align="center">
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.4-blue.svg" alt="Version 0.1.4"></a>
   <a href="https://github.com/open201miles/accounts-core/actions/workflows/ci.yml"><img src="https://github.com/open201miles/accounts-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/tests-81%20passed%20%7C%208%20skipped-brightgreen.svg" alt="Tests"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Contributing-Welcome-brightgreen.svg" alt="Contributing: Welcome"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg" alt="Python"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Platform"></a>
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/privacy-100%25%20Local--First%20%7C%20Zero--Egress-brightgreen.svg" alt="Local-First Zero-Egress"></a>
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/security%20SLA-48h%20response%20%7C%205d%20triage-blue.svg" alt="Security SLA"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/code%20style-ruff-000000.svg" alt="Code style: ruff"></a>
   <a href="https://github.com/ellmos-ai"><img src="https://img.shields.io/badge/ecosystem-ellmos--ai-informational.svg" alt="Ecosystem ellmos-ai"></a>
   <a href="https://github.com/open-bricks"><img src="https://img.shields.io/badge/umbrella-open--bricks-informational.svg" alt="Umbrella open-bricks"></a>
   <a href="llms.txt"><img src="https://img.shields.io/badge/LLM-llms.txt-blueviolet.svg" alt="LLM Context"></a>
   <a href="NOTICE"><img src="https://img.shields.io/badge/attribution-NOTICE-blue.svg" alt="Attribution: NOTICE"></a>
-  <a href="THIRD_PARTY_LICENSES.txt"><img src="https://img.shields.io/badge/Level%201%20SBOM-Plain--Text%20Audited-brightgreen.svg" alt="Level 1 SBOM Plain-Text Audited"></a>
   <a href="THIRD_PARTY_LICENSES.txt"><img src="https://img.shields.io/badge/Third--Party%20Licenses-Text%20Companion-blue.svg" alt="Third-Party Licenses Text Companion"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Verified-2026--11--01-blue.svg" alt="Verified 2026-11-01"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
 </p>
 
@@ -39,7 +34,7 @@ pattern as [assistant-core](https://github.com/ellmos-ai/assistant-core).
 - [2. Visual Architecture](#visual-architecture)
 - [3. Sequence Lifecycle](#sequence-lifecycle)
 - [4. Target Personas & Discoverability](#target-personas--discoverability)
-- [5. Comparative Matrix vs. Alternatives](#comparative-matrix--alternatives)
+- [5. At a glance](#comparative-matrix--alternatives)
 - [6. Contract & Domain Boundaries](#contract--domain-boundaries)
 - [7. Privacy: Strict Allowlist Projection](#privacy-allowlist-projection)
 - [8. Governance & Runtime Invariants](#governance--runtime-invariants)
@@ -200,30 +195,30 @@ sequenceDiagram
 <a id="sec-04"></a><a id="target-personas--discoverability"></a>
 ## Target Personas & Discoverability
 
-| Persona ID | Target Audience | Primary Needs & Operational Pain Points | High-Intent Discoverability Queries |
-| :--- | :--- | :--- | :--- |
-| `[PERSONA-01]` | **FinTech & Local Accounting Engineers** | Lightweight, robust domain primitives for bank accounts, checking accounts, credit cards, IBAN normalization, and balance tracking without heavy ORMs. | `python bank account library local sqlite`, `camt balance import python zero dependencies`, `iban normalization python stdlib` |
-| `[PERSONA-02]` | **Privacy-by-Design & Local-First Architects** | Sharing account information with UI components, caching layers, or external services without leaking sensitive PII or full account identifiers. | `privacy-safe bank balance projection`, `masked iban transit projection sqlite`, `local-first financial data minimization` |
-| `[PERSONA-03]` | **Multi-Source Banking Data Integrators** | Ingesting bank balance updates from CAMT XML files (camt.052, camt.053) without duplicate records or destructive overwrites. | `idempotent camt balance update sqlite`, `camt 053 balance parser python`, `iso 20022 account balance persistence` |
-| `[PERSONA-04]` | **Autonomous AI Agent & Tool Integrators** | Safe, predictable primitives for agentic systems (Claude Code, Codex, Antigravity, MCP servers) to query financial balances with deterministic error handling and zero risk of network egress or data corruption. | `mcp bank account tools local first`, `ai agent financial balance tool zero egress`, `deterministic offline accounting python` |
+| Persona ID | Target Audience | Primary Needs & Operational Pain Points |
+| :--- | :--- | :--- |
+| `[PERSONA-01]` | **FinTech & Local Accounting Engineers** | Lightweight, robust domain primitives for bank accounts, checking accounts, credit cards, IBAN normalization, and balance tracking without heavy ORMs. |
+| `[PERSONA-02]` | **Privacy-by-Design & Local-First Architects** | Sharing account information with UI components, caching layers, or external services without leaking sensitive PII or full account identifiers. |
+| `[PERSONA-03]` | **Multi-Source Banking Data Integrators** | Ingesting bank balance updates from CAMT XML files (camt.052, camt.053) without duplicate records or destructive overwrites. |
+| `[PERSONA-04]` | **Autonomous AI Agent & Tool Integrators** | Safe, predictable primitives for agentic systems (Claude Code, Codex, Antigravity, MCP servers) to query financial balances with deterministic error handling and zero risk of network egress or data corruption. |
 
 ---
 
 <a id="sec-05"></a><a id="comparative-matrix--alternatives"></a>
-## Comparative Matrix vs. Alternatives
+## At a glance
 
-| Architectural Dimension | `accounts-core` (This Module) | Direct Raw SQLite Ad-Hoc Scripts | Heavyweight ERP / Accounting Frameworks (Odoo / Tryton) | Cloud Banking / Open Banking SaaS APIs (Plaid / Tink) | Invariant Alignment |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Schema Ownership** | Zero ownership; adapts to existing consumer table | Uncontrolled ad-hoc table mutations | Monolithic proprietary DB schema migrations | Cloud-hosted proprietary schemas | `INV-ACC-01` |
-| **PII & IBAN Protection** | Strict 5-field allowlist & guaranteed IBAN masking | Leaks full IBAN, BIC, and account numbers | Complex denylists with high leakage risk | Complete financial PII transmitted to cloud | `INV-ACC-02`, `INV-ACC-03` |
-| **Network Perimeter** | 100% Local-First, zero network egress | Local script, but lacks perimeter guards | Requires daemon, network services | Mandatory internet connection & telemetry | `INV-ACC-04` |
-| **Source Isolation** | Opened with explicit `mode=ro` during publishing | Shared read-write locks prone to corruption | Shared write transactions across processes | Remote server manages isolation | `INV-ACC-05` |
-| **Snapshot Publishing** | Atomic staging & filesystem rename | Vulnerable to torn reads and partial writes | Heavyweight database export / backup | Webhook or polling race conditions | `INV-ACC-06` |
-| **CAMT Update Semantics** | Idempotent matching by normalized IBAN | Fragile custom parsing, duplicate risks | Complex stateful accounting importers | Provider-dependent transaction sync | `INV-ACC-07` |
-| **Error Handling** | Typed standard library exceptions | Ad-hoc string errors and silent failures | Complex framework-specific exception trees | HTTP status codes & network error modes | `INV-ACC-08` |
-| **Privilege Model** | `RunAsInvoker` (unprivileged user space) | Uncontrolled script execution | Often requires background daemon / service | Requires API keys and cloud credentials | `INV-ACC-09` |
-| **Runtime Dependencies** | Zero external dependencies (100% stdlib) | Variable / uncontrolled pip dependencies | Massive dependency tree (hundreds of packages) | Heavy vendor SDKs and HTTP clients | `INV-ACC-04` |
-| **Security Governance** | Formal 48h SLA & public advisory workflow | No formal security governance or audit trail | Vendor-dependent commercial SLA | Commercial cloud SLA | `INV-ACC-10` |
+| Architectural Dimension | `accounts-core` (This Module) | Invariant Alignment |
+| :--- | :--- | :--- |
+| **Schema Ownership** | Zero ownership; adapts to existing consumer table | `INV-ACC-01` |
+| **PII & IBAN Protection** | Strict 5-field allowlist & guaranteed IBAN masking | `INV-ACC-02`, `INV-ACC-03` |
+| **Network Perimeter** | 100% Local-First, zero network egress | `INV-ACC-04` |
+| **Source Isolation** | Opened with explicit `mode=ro` during publishing | `INV-ACC-05` |
+| **Snapshot Publishing** | Atomic staging & filesystem rename | `INV-ACC-06` |
+| **CAMT Update Semantics** | Idempotent matching by normalized IBAN | `INV-ACC-07` |
+| **Error Handling** | Typed standard library exceptions | `INV-ACC-08` |
+| **Privilege Model** | `RunAsInvoker` (unprivileged user space) | `INV-ACC-09` |
+| **Runtime Dependencies** | Zero external dependencies (100% stdlib) | `INV-ACC-04` |
+| **Security Governance** | 48h SLA & public advisory workflow | `INV-ACC-10` |
 
 ---
 
@@ -271,7 +266,7 @@ The `accounts-core` package enforces 10 architectural invariants:
 | `INV-ACC-07` | Idempotent CAMT Balance Ingestion | Balances are matched strictly by normalized IBAN; yields deterministic UTF-8 German status responses (`aktualisiert`, `unverändert`). |
 | `INV-ACC-08` | Deterministic Fail-Closed Error Handling | Typed exceptions (`FileNotFoundError`, `ValueError`) are raised on invalid paths or schema violations; never silently falls through. |
 | `INV-ACC-09` | Unprivileged User-Mode Non-Elevation | Operates under the `RunAsInvoker` security principle; requires zero administrative elevation or root privileges across all platforms. |
-| `INV-ACC-10` | 48h Security Response & 5-Day Triage SLA | Formal vulnerability response within 48 hours and triage resolution within 5 business days per `SECURITY.md`. |
+| `INV-ACC-10` | 48h Security Response & 5-Day Triage SLA | Targeted vulnerability response within 48 hours and triage resolution within 5 business days per `SECURITY.md`. |
 
 ---
 
@@ -459,9 +454,9 @@ python -m compileall -q src tests
 
 We take security and data privacy seriously:
 
-- **Response SLA:** Vulnerability disclosures receive initial response within **48 hours**.
-- **Triage Commitment:** Triage and mitigation timeline confirmed within **5 business days**.
-- **Security Contacts:** none by e-mail (no monitored mailbox); use GitHub Private Vulnerability Reporting or the detail-free fallback in `SECURITY.md`.
+- **Response SLA:** Vulnerability disclosures should receive initial response within **48 hours**.
+- **Triage Goal:** Triage and mitigation timeline confirmed within **5 business days**.
+- **Security Contacts:** none by e-mail (no monitored mailbox); use GitHub Private Vulnerability Reporting or the detail-free fallback in [`SECURITY.md`](SECURITY.md).
 - **Private Advisory:** Disclosures can be submitted via [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
 
 ---

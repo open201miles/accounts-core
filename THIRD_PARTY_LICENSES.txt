@@ -73,7 +73,7 @@ accounts-core strictly enforces ten foundational governance and runtime invarian
 | INV-ACC-07   | Idempotent CAMT Balance Ingestion     | Data Integrity         | Balances matched by normalized IBAN; returns German UTF-8 status reports. |
 | INV-ACC-08   | Deterministic Fail-Closed Error       | Error Handling         | Typed standard library exceptions (FileNotFoundError, ValueError); no fallthrough. |
 | INV-ACC-09   | RunAsInvoker Non-Elevation            | Execution Privilege    | Operates in unprivileged user space; zero admin elevation required. |
-| INV-ACC-10   | 48h Security Response & 5-Day SLA     | Vulnerability Mgmt     | Formal 48h response and 5-day triage commitment documented in SECURITY.md. |
+| INV-ACC-10   | 48h Security Response & 5-Day SLA     | Vulnerability Mgmt     | 48h response and 5-day triage goal documented in SECURITY.md. |
 
 ================================================================================
 6. COMPLETE LICENSE TEXTS
