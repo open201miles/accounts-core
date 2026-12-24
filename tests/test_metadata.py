@@ -157,11 +157,8 @@ def test_readme_badges_parity():
     expected_badges = [
         "badge/version-0.1.4-blue.svg",
         "actions/workflows/ci.yml/badge.svg",
-        "tests-81%20passed%20%7C%208%20skipped-brightgreen.svg",
         "python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg",
         "platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg",
-        "privacy-100%25%20Local--First%20%7C%20Zero--Egress-brightgreen.svg",
-        "security%20SLA-48h%20response%20%7C%205d%20triage-blue.svg",
         "code%20style-ruff-000000.svg",
         "ecosystem-ellmos--ai-informational.svg",
         "umbrella-open--bricks-informational.svg",
@@ -512,25 +509,14 @@ def test_readme_quick_navigation_anchors_parity():
         assert f"(#{anchor})" in readme_de, f"TOC link '#{anchor}' missing in README_de.md"
 
 
-def test_target_personas_and_high_intent_keywords():
-    """Verify target personas [PERSONA-01] to [PERSONA-04] and high-intent SEO queries.
-
-    MARKETING-LOG.txt is gitignored (user decision 2026-09-26) and only checked
-    when present locally; the README assertions remain hard requirements."""
+def test_target_personas():
+    """Verify target personas [PERSONA-01] to [PERSONA-04] in both READMEs."""
     readme_en = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     readme_de = (REPO_ROOT / "README_de.md").read_text(encoding="utf-8")
-    mkt_path = REPO_ROOT / "MARKETING-LOG.txt"
-    mkt = mkt_path.read_text(encoding="utf-8") if mkt_path.is_file() else None
 
     for persona in ["[PERSONA-01]", "[PERSONA-02]", "[PERSONA-03]", "[PERSONA-04]"]:
         assert persona in readme_en, f"{persona} missing in README.md"
         assert persona in readme_de, f"{persona} missing in README_de.md"
-
-    for query in ["camt balance import", "privacy-safe bank balance projection"]:
-        assert query in readme_en, f"Query '{query}' missing in README.md"
-        assert query in readme_de, f"Query '{query}' missing in README_de.md"
-        if mkt is not None:
-            assert query in mkt, f"Query '{query}' missing in MARKETING-LOG.txt"
 
 
 def test_comparative_matrix_alternatives():
@@ -540,11 +526,6 @@ def test_comparative_matrix_alternatives():
 
     alternatives = [
         "accounts-core",
-        "Ad-Hoc",
-        "Odoo",
-        "Tryton",
-        "Plaid",
-        "Tink",
     ]
 
     for alt in alternatives:
@@ -877,14 +858,6 @@ def test_sbom_companion_re_audit_recency_2026_11_01():
     assert sbom_md.is_file(), "THIRD_PARTY_LICENSES.md must exist"
     content_md = sbom_md.read_text(encoding="utf-8")
     assert "Audit Date:** 2026-11-01" in content_md
-
-
-def test_readme_verified_badge_recency_2026_11_01():
-    """Verify README.md and README_de.md include Verified-2026-11-01 badges."""
-    readme_en = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    readme_de = (REPO_ROOT / "README_de.md").read_text(encoding="utf-8")
-    assert "Verified-2026--11--01-blue.svg" in readme_en
-    assert "Gepr%C3%BCft-2026--11--01-blue.svg" in readme_de
 
 
 def test_version_freeze_discipline():

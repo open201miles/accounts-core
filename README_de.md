@@ -7,20 +7,15 @@
 <p align="center">
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/version-0.1.4-blue.svg" alt="Version 0.1.4"></a>
   <a href="https://github.com/open201miles/accounts-core/actions/workflows/ci.yml"><img src="https://github.com/open201miles/accounts-core/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/tests-81%20passed%20%7C%208%20skipped-brightgreen.svg" alt="Tests"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Mitwirken-Willkommen-brightgreen.svg" alt="Mitwirken: Willkommen"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg" alt="Python"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Platform"></a>
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/privacy-100%25%20Local--First%20%7C%20Zero--Egress-brightgreen.svg" alt="Local-First Zero-Egress"></a>
-  <a href="SECURITY.md"><img src="https://img.shields.io/badge/security%20SLA-48h%20response%20%7C%205d%20triage-blue.svg" alt="Security SLA"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/badge/code%20style-ruff-000000.svg" alt="Code style: ruff"></a>
   <a href="https://github.com/ellmos-ai"><img src="https://img.shields.io/badge/ecosystem-ellmos--ai-informational.svg" alt="Ecosystem ellmos-ai"></a>
   <a href="https://github.com/open-bricks"><img src="https://img.shields.io/badge/umbrella-open--bricks-informational.svg" alt="Umbrella open-bricks"></a>
   <a href="llms.txt"><img src="https://img.shields.io/badge/LLM-llms.txt-blueviolet.svg" alt="LLM Context"></a>
   <a href="NOTICE"><img src="https://img.shields.io/badge/attribution-NOTICE-blue.svg" alt="Attribution: NOTICE"></a>
-  <a href="THIRD_PARTY_LICENSES.txt"><img src="https://img.shields.io/badge/Level%201%20SBOM-Plain--Text%20Auditiert-brightgreen.svg" alt="Level 1 SBOM Plain-Text Auditiert"></a>
   <a href="THIRD_PARTY_LICENSES.txt"><img src="https://img.shields.io/badge/Drittanbieter--Lizenzen-Text--Begleitdatei-blue.svg" alt="Drittanbieter-Lizenzen Text-Begleitdatei"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Gepr%C3%BCft-2026--11--01-blue.svg" alt="Geprüft 2026-11-01"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
 </p>
 
@@ -39,7 +34,7 @@ Kopie hält (Welle 1 des Konten-Domänenschnitts). Gleiches Welle-1-Muster wie
 - [2. Visuelle Architektur](#visuelle-architektur)
 - [3. Sequenz-Lebenszyklus](#sequenz-lebenszyklus)
 - [4. Zielgruppen & Auffindbarkeit](#zielgruppen--auffindbarkeit)
-- [5. Vergleichsmatrix vs. Alternativen](#vergleichsmatrix--alternativen)
+- [5. Eigenschaften im Überblick](#vergleichsmatrix--alternativen)
 - [6. Vertrag & Domänengrenzen](#vertrag--domaenengrenzen)
 - [7. Datenschutz: Strikte Allowlist-Projektion](#datenschutz-allowlist-projektion)
 - [8. Governance & Laufzeit-Invarianten](#governance--laufzeit-invarianten)
@@ -200,30 +195,30 @@ sequenceDiagram
 <a id="sec-04"></a><a id="zielgruppen--auffindbarkeit"></a>
 ## Zielgruppen & Auffindbarkeit
 
-| Persona-ID | Zielgruppe | Primäre Anforderungen & Herausforderungen | Gezielte Suchbegriffe (High-Intent SEO) |
-| :--- | :--- | :--- | :--- |
-| `[PERSONA-01]` | **FinTech- & Buchhaltungs-Entwickler** | Schlanke, robuste Domänen-Grundbausteine für Bankkonten, Girokonten, Kreditkarten, IBAN-Normalisierung und Saldenverfolgung ohne ORM-Ballast. | `python bank account library local sqlite`, `camt balance import python zero dependencies`, `iban normalization python stdlib` |
-| `[PERSONA-02]` | **Privacy-by-Design & Local-First Architekten** | Bereitstellung von Kontoinformationen für Benutzeroberflächen, Caches oder Partnersysteme ohne Weitergabe vertraulicher PII oder Bank-Stammdaten. | `privacy-safe bank balance projection`, `masked iban transit projection sqlite`, `local-first financial data minimization` |
-| `[PERSONA-03]` | **CAMT-Bankdaten-Integratoren** | Einlesen von Saldenaktualisierungen aus CAMT-XML-Dateien (camt.052, camt.053) ohne Dubletten oder destruktives Überschreiben. | `idempotent camt balance update sqlite`, `camt 053 balance parser python`, `iso 20022 account balance persistence` |
-| `[PERSONA-04]` | **Autonome KI-Agenten & Tool-Integratoren** | Sichere, deterministische Primitiven für Agentensysteme (Claude Code, Codex, Antigravity, MCP-Server) zur Kontostandsabfrage mit robuster Fehlerbehandlung und Zero-Egress. | `mcp bank account tools local first`, `ai agent financial balance tool zero egress`, `deterministic offline accounting python` |
+| Persona-ID | Zielgruppe | Primäre Anforderungen & Herausforderungen |
+| :--- | :--- | :--- |
+| `[PERSONA-01]` | **FinTech- & Buchhaltungs-Entwickler** | Schlanke, robuste Domänen-Grundbausteine für Bankkonten, Girokonten, Kreditkarten, IBAN-Normalisierung und Saldenverfolgung ohne ORM-Ballast. |
+| `[PERSONA-02]` | **Privacy-by-Design & Local-First Architekten** | Bereitstellung von Kontoinformationen für Benutzeroberflächen, Caches oder Partnersysteme ohne Weitergabe vertraulicher PII oder Bank-Stammdaten. |
+| `[PERSONA-03]` | **CAMT-Bankdaten-Integratoren** | Einlesen von Saldenaktualisierungen aus CAMT-XML-Dateien (camt.052, camt.053) ohne Dubletten oder destruktives Überschreiben. |
+| `[PERSONA-04]` | **Autonome KI-Agenten & Tool-Integratoren** | Sichere, deterministische Primitiven für Agentensysteme (Claude Code, Codex, Antigravity, MCP-Server) zur Kontostandsabfrage mit robuster Fehlerbehandlung und Zero-Egress. |
 
 ---
 
 <a id="sec-05"></a><a id="vergleichsmatrix--alternativen"></a>
-## Vergleichsmatrix vs. Alternativen
+## Eigenschaften im Überblick
 
-| Architektur-Dimension | `accounts-core` (Dieses Modul) | Direkte Ad-Hoc SQLite-Skripte | Schwergewichtige ERPs / Frameworks (Odoo / Tryton) | Cloud-Banking / Open-Banking SaaS APIs (Plaid / Tink) | Invarianten-Bezug |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Schema-Eigentümerschaft** | Keine Eigentümerschaft; nutzt bestehende Konsumententabelle | Unkontrollierte Schema-Modifikationen | Monolithische, proprietäre Datenbankschemata | Cloud-gehostete proprietäre Schemata | `INV-ACC-01` |
-| **PII- & IBAN-Schutz** | Strikte 5-Felder-Allowlist & garantierte IBAN-Maskierung | Volle Exposition von IBAN, BIC und Kontonummern | Komplexe Denylists mit hohem Leckage-Risiko | Vollständige Übertragung aller Finanzdaten in die Cloud | `INV-ACC-02`, `INV-ACC-03` |
-| **Netzwerkperimeter** | 100% Local-First, null Netzwerkaufrufe | Lokale Skripte, jedoch ohne Perimeter-Garantien | Benötigt Server-Dienste, Daemon-Prozesse | Zwingende Internetverbindung & Telemetrie | `INV-ACC-04` |
-| **Quell-Isolation** | Expliziter `mode=ro` Lesezugriff beim Export | Geteilte Lese-Schreib-Sperren mit Korruptionsrisiko | Geteilte Schreibtransaktionen über Prozesse hinweg | Isolation liegt ausschließlich beim Cloud-Anbieter | `INV-ACC-05` |
-| **Snapshot-Export** | Atomare Bereitstellung & Rename auf Dateisystemebene | Gefahr unvollständiger Lese- oder Schreibvorgänge | Aufwändige Datenbank-Dumps und Exporte | Webhook- oder Polling-Synchronisationskonflikte | `INV-ACC-06` |
-| **CAMT-Aktualisierungslogik** | Idempotente Zuordnung über normalisierte IBAN | Fragile Ad-hoc-Skripte mit Dublettenrisiko | Komplexe zustandsbehaftete Buchungs-Importeure | Anbieterabhängige Transaktionssynchronisation | `INV-ACC-07` |
-| **Fehlerbehandlung** | Typisierte Ausnahmen der Standardbibliothek | Unstrukturierte Zeichenketten-Fehler | Tief verschachtelte Framework-Ausnahmebäume | HTTP-Statuscodes & Netzwerk-Verbindungsfehler | `INV-ACC-08` |
-| **Rechtemodell** | `RunAsInvoker` (unprivilegierter Benutzermodus) | Unkontrollierte Skriptausführung | Oft administrative Hintergrunddienste erforderlich | Erfordert API-Schlüssel und Cloud-Zugangsdaten | `INV-ACC-09` |
-| **Laufzeit-Abhängigkeiten** | Null externe Abhängigkeiten (100% Python-Stdlib) | Variable / unkontrollierte Fremdpakete | Enorme Abhängigkeitsbäume (hunderte Pakete) | Umfangreiche Hersteller-SDKs und HTTP-Clients | `INV-ACC-04` |
-| **Sicherheitsgovernance** | Formelle 48h-Reaktionszeit & Advisory-Prozess | Keine formelle Sicherheitsarchitektur | Abhängig vom kommerziellen Hersteller-Support | Abhängig von Cloud-SLA | `INV-ACC-10` |
+| Architektur-Dimension | `accounts-core` (Dieses Modul) | Invarianten-Bezug |
+| :--- | :--- | :--- |
+| **Schema-Eigentümerschaft** | Keine Eigentümerschaft; nutzt bestehende Konsumententabelle | `INV-ACC-01` |
+| **PII- & IBAN-Schutz** | Strikte 5-Felder-Allowlist & garantierte IBAN-Maskierung | `INV-ACC-02`, `INV-ACC-03` |
+| **Netzwerkperimeter** | 100% Local-First, null Netzwerkaufrufe | `INV-ACC-04` |
+| **Quell-Isolation** | Expliziter `mode=ro` Lesezugriff beim Export | `INV-ACC-05` |
+| **Snapshot-Export** | Atomare Bereitstellung & Rename auf Dateisystemebene | `INV-ACC-06` |
+| **CAMT-Aktualisierungslogik** | Idempotente Zuordnung über normalisierte IBAN | `INV-ACC-07` |
+| **Fehlerbehandlung** | Typisierte Ausnahmen der Standardbibliothek | `INV-ACC-08` |
+| **Rechtemodell** | `RunAsInvoker` (unprivilegierter Benutzermodus) | `INV-ACC-09` |
+| **Laufzeit-Abhängigkeiten** | Null externe Abhängigkeiten (100% Python-Stdlib) | `INV-ACC-04` |
+| **Sicherheitsgovernance** | Formelle 48h-Reaktionszeit & Advisory-Prozess | `INV-ACC-10` |
 
 ---
 
@@ -461,7 +456,7 @@ python -m compileall -q src tests
 Sicherheit und Datenschutz haben oberste Priorität:
 
 - **Reaktionszeit (SLA):** Erste Rückmeldung auf Sicherheitsmeldungen innerhalb von **48 Stunden**.
-- **Triage-Garantie:** Bestätigung des Triage- und Behebungsplans innerhalb von **5 Werktagen**.
+- **Triage-Zielfrist:** Bestätigung des Triage- und Behebungsplans innerhalb von **5 Werktagen**.
 - **Sicherheitskontakte:** keine per E-Mail (kein überwachtes Postfach); GitHub Private Vulnerability Reporting oder den detailfreien Ausweichweg aus `SECURITY.md` nutzen.
 - **Vertrauliche Meldung:** Einreichung über [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
 

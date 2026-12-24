@@ -40,7 +40,7 @@ Every architectural invariant in `accounts-core` is directly backed by formal te
 | `INV-ACC-07` | Idempotent CAMT Ingestion | Data Integrity | Balances matched strictly by normalized IBAN; returns deterministic German status feedback (`aktualisiert`, `unverändert`). |
 | `INV-ACC-08` | Deterministic Fail-Closed Error | Predictable Failure Modes | Typed standard library exceptions (`FileNotFoundError`, `ValueError`); never falls through or fails silently. |
 | `INV-ACC-09` | RunAsInvoker Non-Elevation | Execution Privilege | Operates strictly in unprivileged user space; zero administrative or elevated privileges required on Windows, Linux, or macOS. |
-| `INV-ACC-10` | 48h SLA & Security Policy | Vulnerability Management | Formal 48h response and 5-day triage commitment documented in `SECURITY.md` and verified by automated contract tests. |
+| `INV-ACC-10` | 48h SLA & Security Policy | Vulnerability Management | 48h response and 5-day triage goal documented in `SECURITY.md` and verified by automated contract tests. |
 
 ---
 
