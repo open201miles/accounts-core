@@ -1,5 +1,9 @@
 # Security Policy / Sicherheitsrichtlinie
 
+> **Response times:** This is a small open-source project. All response times named in this repository are goals, not commitments.
+>
+> **Antwortzeiten:** Dies ist ein kleines Open-Source-Projekt. Alle in diesem Repository genannten Antwortzeiten sind Ziele, keine Zusagen.
+
 ## Supported Versions / Unterstützte Versionen
 
 | Version | Supported / Unterstützt |
@@ -31,7 +35,7 @@ Derzeit gibt es kein überwachtes Postfach für Sicherheitsmeldungen; bitte nich
 Nenne betroffene Versionen, Auswirkungen und minimale Reproduktionsschritte, aber keine echten
 Zugangsdaten, vertraulichen Kontodaten oder Live-Datenbankauszüge.
 
-## Response SLA & Triage / Reaktionszeiten und Triage-Zusagen
+## Response SLA & Triage / Reaktionszeiten und Triage-Ziele
 
 - **Response target:** We aim to acknowledge receipt of reports within **48 hours** (best-effort target, not a contractual guarantee).
 - **Triage target:** We aim to provide an initial triage and risk assessment within **5 business days** (best-effort target).

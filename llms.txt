@@ -23,7 +23,7 @@
 - `NOTICE`: Canonical attribution and copyright notice.
 - `CONTRIBUTING.md`: Bilingual contribution guidelines, architectural invariants, and quality gates.
 - `.github/dependabot.yml`: Automated weekly CI maintenance guard for GitHub Actions and monthly Pip updates.
-- `SECURITY.md`: Bilingual security policy with 48h response SLA and 5-day triage commitment.
+- `SECURITY.md`: Bilingual security policy with 48h response SLA and 5-day triage goal.
 - `pyproject.toml`: PEP 621 package metadata and ecosystem URLs.
 - `CHANGELOG.md`: Release notes and change history.
 - `ellmos-module.v2.json`: Ellmos module registration manifest.
