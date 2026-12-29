@@ -454,7 +454,7 @@ python -m compileall -q src tests
 
 We take security and data privacy seriously:
 
-- **Response SLA:** Vulnerability disclosures should receive initial response within **48 hours**.
+- **Response target:** We aim to give an initial response to vulnerability reports within **48 hours**.
 - **Triage Goal:** Triage and mitigation timeline confirmed within **5 business days**.
 - **Security Contacts:** none by e-mail (no monitored mailbox); use GitHub Private Vulnerability Reporting or the detail-free fallback in [`SECURITY.md`](SECURITY.md).
 - **Private Advisory:** Disclosures can be submitted via [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).

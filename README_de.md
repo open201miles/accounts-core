@@ -455,7 +455,7 @@ python -m compileall -q src tests
 
 Sicherheit und Datenschutz haben oberste Priorität:
 
-- **Reaktionszeit (SLA):** Erste Rückmeldung auf Sicherheitsmeldungen innerhalb von **48 Stunden**.
+- **Reaktionsziel:** Wir streben eine erste Rückmeldung auf Sicherheitsmeldungen innerhalb von **48 Stunden** an.
 - **Triage-Zielfrist:** Bestätigung des Triage- und Behebungsplans innerhalb von **5 Werktagen**.
 - **Sicherheitskontakte:** keine per E-Mail (kein überwachtes Postfach); GitHub Private Vulnerability Reporting oder den detailfreien Ausweichweg aus [`SECURITY.md`](SECURITY.md) nutzen.
 - **Vertrauliche Meldung:** Einreichung über [GitHub Security Advisories](https://github.com/open201miles/accounts-core/security/advisories/new).
