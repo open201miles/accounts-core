@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Account forecast (`accounts_core.forecast`):** `find_recurring`, `everyday_per_day`, `project_balance`, `monthly_sheet`, `read_manual_entries` and `to_ics`. Works on bookings the consumer already imported, adds no tables and no dependencies.
+
 ### Security Contact Fallback (2026-12-14)
 
 - **Undeliverable contact addresses removed:** `SECURITY.md` (EN/DE), `CONTRIBUTING.md`, `README.md` and `README_de.md` no longer name the retired security and maintainer mailboxes. Reports go through GitHub Private Vulnerability Reporting; while that form is not enabled, a detail-free "Security contact request" issue is the fallback. Response times are best-effort targets, not a contractual SLA. Contract tests assert the new wording. Older changelog entries stay historical.
