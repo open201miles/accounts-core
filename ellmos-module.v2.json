@@ -10,7 +10,9 @@
   "provides": [
     "accounts.bank_accounts.store",
     "accounts.camt.import",
-    "accounts.transit.projection"
+    "accounts.transit.projection",
+    "accounts.statement.import",
+    "accounts.forecast"
   ],
   "requires": [],
   "optional": [],

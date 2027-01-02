@@ -59,6 +59,7 @@ Kopie hält (Welle 1 des Konten-Domänenschnitts). Gleiches Welle-1-Muster wie
 - **Strikte Allowlist-Transitprojektion:** Exportiert exakt 5 bereinigte Felder (`name`, `account_type`, `balance`, `balance_date`, `iban_masked`) und schließt Datenlecks konstruktionsbedingt aus.
 - **Garantierte IBAN-Maskierung:** Bank-Stammdaten (Kontonummer, BIC, Bankname, Kontoinhaber) verlassen niemals die Modulgrenze; IBANs werden auf die letzten 4 Zeichen maskiert.
 - **100% Local-First & Zero Egress:** Keine Netzwerkaufrufe, keine Sockets, keine Telemetrie. Reine Ausführung über die Python-Standardbibliothek im Benutzermodus (`RunAsInvoker`).
+- **Auszug-Import:** Liest Buchungen und Schlusssalden aus der Datei, die du bei der Bank herunterlädst (CAMT.053/052 oder CSV), nennt alles Ausgelassene und erkennt schon importierte Buchungen wieder. Keine Bankverbindung.
 - **Kontovorschau:** Leitet aus importierten Buchungen wiederkehrende Zahlungen ab, rechnet den Kontostand Tag für Tag voraus und schreibt ein Monatsblatt, dessen eigene Einträge den nächsten Import überstehen.
 - **Unveränderliche Quell-Isolation:** Quell-Datenbanken werden beim Publizieren explizit mit `mode=ro` geöffnet; Quelle, Projektion und Checkpoint müssen 3 disjunkte Pfade sein.
 
@@ -229,9 +230,10 @@ sequenceDiagram
 - **Einheitlicher Datenkanon:** `AccountStore` erhält den SQLite-Pfad des Konsumenten (BACH: `bach.db`)
   und operiert auf der existierenden Tabelle `bank_accounts`. Es werden keine Tabellen angelegt und keine
   eigenen Datenbestände vorgehalten.
-- **Kein UI-Toolkit, kein HTTP, kein XML-Parsing:** Konsumenten binden Endpunkte gegen diese API an und
-  übergeben `persist_camt_balances` bereits geparste Salden-Dictionaries (entsprechend dem Rückgabeformat
-  von BACHs `CamtParser.parse_balances()`) -- das CAMT-Dateiformat verbleibt auf Konsumentenseite.
+- **Kein UI-Toolkit, kein HTTP, kein Dateizugriff:** Konsumenten binden Endpunkte gegen diese API an und
+  übergeben `persist_camt_balances` bereits geparste Salden-Dictionaries (Format von BACHs
+  `CamtParser.parse_balances()` und der `balances` aus `read_statement`). `read_statement` bekommt die Bytes
+  einer Datei und speichert nichts.
 - **Identisches Verhalten wie in BACH:** Jedes SQL-Statement entspricht exakt dem vor der Extraktion
   ausgeführten Code; lediglich der Aufrufumfang wurde modularisiert.
 - **`credits` (Kredite) gehört nicht zu Welle 1:** Eine verwandte, aber eigenständige Domäne gemäß Analyse;
@@ -308,7 +310,7 @@ store.list_accounts()
 store.update_account(account_id, "Neuer Name", bank_name="Sparkasse")
 store.delete_account(account_id)
 
-# CAMT-Import: Übergabe vor-geparster Salden (Format von BACHs CamtParser.parse_balances())
+# CAMT-Import: Übergabe vor-geparster Salden, z. B. read_statement(data)["balances"]
 store.persist_camt_balances([{"iban": "DE89370400440532013000", "balance": 1234.56, "currency": "EUR", "date": "2026-09-01"}])
 
 # Nur-lesbare Projektion für nachgelagerte Konsumenten (OCEAN über sqlite-transit-sync)
@@ -316,6 +318,25 @@ projection = store.transit_projection()
 # -> [{"name": "Girokonto", "account_type": "girokonto", "balance": 1234.56,
 #      "balance_date": "2026-09-01", "iban_masked": "****************3000"}]
 ```
+
+---
+
+### Auszug-Import
+
+```python
+from accounts_core import merge_bookings, read_statement
+
+statement = read_statement(uploaded_bytes)                     # CAMT.053/052, eine ZIP davon oder CSV
+bookings = merge_bookings(stored, statement["bookings"])       # speichern muss der Konsument
+statement["balances"]                                          # passt zu AccountStore.persist_camt_balances
+statement["skipped"]                                           # [{"where": "line 4", "reason": "not booked yet"}]
+```
+
+- Liest eine Datei, die bei der Bank heruntergeladen wurde. Es gibt keine Bankverbindung, nichts wird gespeichert oder gesendet.
+- **CAMT:** Auszüge (053) und Kontoberichte (052), Versionen 02 bis 08. Einzelavise (054) werden abgelehnt, sie wiederholen Buchungen. Das Vorzeichen ist die Wirkung auf das Konto, auch bei Rückbuchungen.
+- **CSV:** Es zählt die erste Zeile, die Buchungstag, Betrag und die andere Seite auf Deutsch oder Englisch nennt; darüber darf Beliebiges stehen. Getrennte Spalten für Soll und Haben oder eine Spalte mit `S`/`H` werden verstanden. Daten mit Schrägstrichen werden abgelehnt, weil Tag und Monat nicht zu unterscheiden sind. Der Kontostand kommt nur aus einem laufenden Saldo, der aufgeht.
+- **Nichts fällt still weg:** Vorgemerkte und unlesbare Einträge stehen in `skipped`; zeig sie an. Auch eine Tabelle ohne einen einzigen negativen Betrag wird dort genannt. Eine unlesbare Datei löst einen `ValueError` mit Begründung aus.
+- Eine Buchung wird an Konto, Währung, Tag, Betrag und Name wiedererkannt; gleiche Zahlungen an einem Tag werden gezählt. **Grenzen:** Schreibt eine Bank einen Namen in der CSV anders als in der CAMT-Datei, zählt die Buchung beim Import beider doppelt. Zwei echte, gleiche Zahlungen eines Tages, die auf zwei Dateien verteilt sind, zählen nur einmal. Stehen in einer Kreditkartenabrechnung Käufe positiv und Erstattungen negativ, werden die Vorzeichen so übernommen. Nennt eine CSV ihr Konto nicht, ist `account` `""`; setze es vor dem Zusammenführen.
 
 ---
 
@@ -440,10 +461,12 @@ accounts-core/
 │       ├── __init__.py            # Öffentliche Modul-Exporte und Paketversion
 │       ├── accounts.py            # AccountStore, Transit-Projektion, CAMT-Verarbeitung
 │       ├── forecast.py            # Wiederkehrende Zahlungen, Kontostand Tag für Tag, Monatsblatt, Kalenderexport
+│       ├── statements.py          # Buchungen und Salden aus CAMT- und CSV-Dateien
 │       └── transit_publisher.py   # Atomarer, nur-lesbarer Transit-Snapshot-Publisher
 ├── tests/
 │   ├── test_accounts.py           # Domänentests gegen das exakte BACH-Schema
 │   ├── test_forecast.py           # Vorschau-Tests mit erfundenen Daten
+│   ├── test_statements.py         # Import-Tests mit erfundenen Dateien
 │   ├── test_metadata.py           # Vertragstests für Navigation, Personas, Matrix, SLAs, SBOM
 │   └── test_transit_publisher.py  # Snapshot- und Checkpoint-Verifikation
 ├── .github/
