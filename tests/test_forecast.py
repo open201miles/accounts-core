@@ -312,6 +312,17 @@ def test_no_payment_is_missing_without_a_hint(known, new, missing, exact):
             assert planned.total() >= due.total(), as_of
 
 
+@pytest.mark.parametrize("due_days", [(5, 12, 20), (5, 5, 5), (3, 8, 13, 18, 23), (10, 10, 10, 10, 10)])
+def test_many_contracts_with_the_same_amount(due_days):
+    rows = [r for day in due_days for r in monthly(-60, "Example Insurer", (2025, 1), 29, day)]
+    for as_of in ("2027-01-04", "2027-01-14", "2027-01-25"):
+        found = find_recurring(rows, as_of)
+        assert sorted(s["day"] for s in found) == list(due_days)
+        assert len({s["id"] for s in found}) == len(due_days)
+        due = sum(as_of < r["date"] <= "2027-05-31" for r in rows)
+        assert project_balance(0, as_of, "2027-05-31", found)["days"][-1]["balance"] == -60 * due
+
+
 def test_new_amount_of_one_contract_is_no_second_contract():
     rows = monthly(-60, "Example Insurer", (2025, 1), 24, 5) + monthly(-65, "Example Insurer", (2027, 1), 6, 5)
     for as_of in ("2027-01-05", "2027-02-10", "2027-06-10"):
@@ -325,7 +336,9 @@ def test_booking_before_the_due_day_is_projected_cautiously_and_marked():
         rows = [*monthly(60 * sign, "Example Party", (2025, 1), 24, 15), b("2027-01-08", 55 * sign, "Example Party")]
         found = find_recurring(rows, "2027-01-11")
         assert sorted(s["amount"] for s in found) == amounts and all(s["check"] for s in found)
-        sheet = monthly_sheet("Giro", project_balance(0, "2027-01-11", "2027-02-28", found), found)
+        result = project_balance(0, "2027-01-11", "2027-02-28", found)
+        assert result["check"] == ["Example Party"]
+        sheet = monthly_sheet("Giro", result, found)
         assert "- **bitte prüfen**: Example Party (" in sheet and ", **bitte prüfen** |" in sheet
     found = find_recurring(RENT, AS_OF)
     assert "prüfen" not in monthly_sheet("Giro", project_balance(0, AS_OF, "2027-02-28", found), found)
@@ -360,8 +373,36 @@ def test_latest_run_counts_after_a_long_pause():
 def test_irregular_shopping_is_no_series():
     days = ("2026-01-05", "2026-02-20", "2026-03-02", "2026-04-28", "2026-06-11", "2026-09-01", "2026-10-02", "2026-11-03")
     assert find_recurring([b(d, -20 - n, "Example Shop") for n, d in enumerate(days)], AS_OF) == []
-    weekly = [b((date(2026, 1, 5) + timedelta(7 * n)).isoformat(), -40, "Example Market") for n in range(50)]
-    assert find_recurring(weekly, AS_OF) == []
+    # never projected, but the repeated amount is named: unrecognized contracts would look the same
+    for start in range(7):  # every weekday
+        weekly = [b((date(2026, 1, 5 + start) + timedelta(7 * n)).isoformat(), -40, "Example Market") for n in range(50)]
+        assert [(s["months"], s["active"], s["check"]) for s in find_recurring(weekly, AS_OF)] == [(0, False, True)]
+    days = [date(2025, 1, 1) + timedelta(n) for n in range(730)]
+    lunch = [b(d.isoformat(), -5, "Example Canteen") for d in days if d.weekday() < 5]
+    assert [(s["months"], s["active"], s["check"]) for s in find_recurring(lunch, AS_OF)] == [(0, False, True)]
+
+
+def test_repeated_payment_without_a_cadence_is_named_but_not_projected():
+    # two quarterly contracts with the same amount, due on the same day in different months
+    rows = [r for r in monthly(-60, "Example Insurer", (2025, 1), 24, 5) if r["date"][5:7] in "01 02 04 05 07 08 10 11"]
+    rows += [b(f"2026-{m:02}-17", a, "Example Payer") for m, a in ((2, 80), (3, 45), (9, 310))]
+    rows += [b(f"2026-{m:02}-09", -m, "Example Bakery") for m in (2, 3, 9)]  # other amounts: everyday spending only
+    found = find_recurring(rows, "2026-12-20")
+    assert [(s["party"], s["months"], s["check"]) for s in found] == [("Example Insurer", 0, True), ("Example Payer", 0, True)]
+    everyday = everyday_per_day(rows, found, "2026-12-20")
+    assert everyday == -1.33  # two of the eight payments are within the last 90 days
+    result = project_balance(1000, "2026-12-20", "2027-03-31", found, everyday=everyday)
+    assert result["check"] == ["Example Insurer", "Example Payer"]
+    assert not any(d["payments"] for d in result["days"])
+    sheet = monthly_sheet("Giro", result, found)
+    assert "- **bitte prüfen** (wiederholt sich ohne klaren Takt: nicht vorausgerechnet): Example Insurer, Example Payer" in sheet
+    assert "| Example Insurer |" not in sheet
+
+
+def test_two_quarterly_incomes_read_as_one_with_a_gap_are_marked():
+    rows = [b("2026-08-03", 450, "Example Payer"), b("2026-08-31", 1500, "Example Payer"),
+            b("2026-11-02", 450, "Example Payer"), b("2026-11-30", 1500, "Example Payer")]
+    assert project_balance(0, "2027-01-10", "2027-03-31", find_recurring(rows, "2027-01-10"))["check"] == ["Example Payer"]
 
 
 def test_party_name_cannot_break_the_manual_block():
