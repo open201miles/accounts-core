@@ -290,14 +290,19 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
     # several contracts. In a shop most bookings have no such counterpart.
     jumps = [s for s in found if s["months"] > 1 and not _steady(_cents(s["amount_min"]), _cents(s["amount_max"]), most=1.5)]
     covered -= {i for s in jumps for i in s["bookings"]}
-    # Only a payment at the current price of a running series speaks for itself. Any other one a series holds, as an
-    # earlier price or by its amount alone, can still be the counterpart of one left over.
+    rare = [i for i in items if i[2] not in covered and (as_of - i[0]).days <= 2 * 381]
+    # What a slower series holds by the amount alone is left over, too. It can be a counterpart, but not outvote one.
+    covered -= {
+        i for s in found if s["months"] > 1 for d, _, i in items if i in s["bookings"] and d.isoformat() not in s["evidence"]
+    }
+    # Only a payment at the current price of a running monthly series speaks for itself. Any other one a series holds
+    # can still be the counterpart of one left over.
     apart = {
         i for s in found for d, c, i in items if i in s["bookings"]
-        and (_overdue(s, as_of) > _GRACE_DAYS or d.isoformat() not in s["evidence"] or not _steady(c, _cents(s["amount"])))
+        and (s["months"] > 1 or _overdue(s, as_of) > _GRACE_DAYS or d.isoformat() not in s["evidence"]
+             or not _steady(c, _cents(s["amount"])))
     }
     near = [i for i in items if i[2] not in covered - apart and (as_of - i[0]).days <= 2 * 381]
-    rare = [i for i in near if i[2] not in covered]
     alike = {
         i
         for months, (low, high) in _CADENCES.items() if months > 1
@@ -313,8 +318,8 @@ def _steady(*cents: int, most: float = 1.05) -> bool:
     return max(map(abs, cents)) <= min(map(abs, cents)) * most
 
 
-def _same_due_day(one: date, other: date) -> bool:
-    return any(_due_date(one, due) and _due_date(other, due) for due in (*range(1, 32), -1, -2, -3))
+def _same_due_day(*days: date) -> bool:
+    return any(all(_due_date(day, due) for day in days) for due in (*range(1, 32), -1, -2, -3))
 
 
 def _explains(series: dict, chain: dict[date, int], months: int, day: date, cents: int) -> bool:
@@ -399,6 +404,14 @@ def _contracts(items: list[tuple[date, int, int]], party: str, as_of: date) -> l
         or (len(found) > 1 and not recent <= settled)  # whose new price is it?
         or any(s["irregular"] > 1 for s in found)
         or (not outflow and any(s["irregular"] for s in found))  # two slower incomes look like one with gaps
+        or (not outflow and any(  # or like one without: only one of them may have risen
+            s["months"] in (3, 6) and i[2] in s["bookings"] and i[0] > as_of - timedelta(381) and i[1] < _cents(s["amount"])
+            for s in found for i in items
+        ))
+        or any(  # neither the amount nor the due day is steady: two slower contracts taking turns look like that
+            s["months"] > 1 and not _steady(_cents(s["amount_min"]), _cents(s["amount_max"]))
+            and not _same_due_day(*map(_day, s["evidence"])) for s in found
+        )
         or (len({s["amount"] for s in found}) < len(found) and any(s["irregular"] for s in found))  # told apart by day only
     )
     for series in found:

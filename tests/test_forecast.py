@@ -408,6 +408,17 @@ def test_two_quarterly_incomes_read_as_one_with_a_gap_are_marked(as_of, rows):
     assert project_balance(0, as_of, "2027-03-31", found)["check"] == ["Example Payer"]
 
 
+@pytest.mark.parametrize("parts, check", [
+    (((60, "2025-04-14 2025-10-14 2026-04-14"), (60, "2025-07-14 2026-01-14"), (61.8, "2026-07-14")), ["Example Insurer"]),
+    (((110, "2025-01-20 2026-01-20"), (110, "2025-07-21"), (113.3, "2026-07-20")), ["Example Insurer"]),
+    (((60, "2025-04-14 2025-07-14 2025-10-14 2026-01-14 2026-04-14 2026-07-14"),), []),
+    (((100, "2024-04-25"), (110, "2025-04-25"), (120, "2026-04-27")), []),  # nothing is slower than a yearly payment
+])
+def test_slower_incomes_read_as_one_are_marked_when_one_has_risen(parts, check):
+    found = find_recurring(contracts(*parts), "2026-08-03")
+    assert found and project_balance(0, "2026-08-03", "2027-08-31", found)["check"] == check
+
+
 MONTHLY = (-25, " ".join(f"{2025 + m // 12}-{m % 12 + 1:02}-15" for m in range(25)))
 
 
@@ -444,6 +455,13 @@ def test_two_rare_contracts_of_one_party_are_projected(parts, due):
     ("2026-10-05", ((-60, "2024-03-04 2025-03-04"), (-66, "2026-03-04"), (-60, "2024-10-03 2025-10-03 2026-10-05"))),
     ("2025-06-25", ((-60, "2024-03-04"), (-66, "2025-03-04"),
                     (-60, "2024-03-13 2024-06-13 2024-09-13 2024-12-13 2025-03-13 2025-06-13"))),
+    ("2027-01-03", ((-60, "2025-07-07"), (-66, "2026-07-06"), (-60, "2026-01-16 2026-07-16"))),
+    ("2026-12-02", ((-60, "2026-02-09"), (-68.4, "2026-08-07"), (-60, "2026-05-19 2026-08-19 2026-11-19"))),
+    ("2027-08-16", ((-60, "2025-12-22"), (-70.2, "2026-12-21"), (-60, "2027-03-15 2027-06-14"))),
+    ("2026-12-26", ((-60, "2024-11-18 2025-11-17"), (-76.2, "2026-11-16"),
+                    (-60, "2026-02-17"), (-82.2, "2026-08-17"))),  # both dearer, read as one changing bill
+    ("2027-05-12", ((-320, "2025-11-18 2026-05-18"), (-425.47, "2026-11-18"),
+                    (-320, "2025-06-23 2026-02-20"), (-85.21, "2026-01-14"))),  # single purchases do not outvote it
 ])
 def test_rare_contract_hidden_by_another_one_is_named(as_of, parts):
     found = find_recurring(contracts(*parts), as_of)
