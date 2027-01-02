@@ -311,7 +311,7 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
         and _steady(old[1], new[1], most=1.5) and _same_due_day(old[0], new[0])
         for i in (old, new) if i[2] not in covered
     }
-    return (4 if len(rare) <= 12 else 2) * len(alike) >= max(len(rare), 1)  # a few purchases must not hide a contract
+    return 2 * len(alike) >= max(len(rare), 1)
 
 
 def _steady(*cents: int, most: float = 1.05) -> bool:
