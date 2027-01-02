@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from bisect import bisect
 from calendar import monthrange
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -151,11 +152,20 @@ def _latest_run(items: list[tuple[date, int, int]], months: int) -> tuple[list[i
         while at >= 0:
             chain.append(at)
             at = best[at][4]
-        start = chain[-1]
+        chain.reverse()
+        start, amounts = chain[0], {items[i][1] for i in chain}
         odd = missing + len(items) - start - length
+        if odd * 4 > length:
+            continue
+        # An amount of the chain that is also booked while the chain is at another one is a second contract, not a
+        # new price: each such booking weighs three times.
+        weight = odd
+        for i in set(range(start, len(items))).difference(chain):
+            at = bisect(chain, i)
+            weight += 2 * (items[i][1] in amounts and items[i][1] not in {items[j][1] for j in chain[at - 1:at + 1]})
         # a run behind unrelated older bookings needs more evidence than a history that fits as a whole
-        if odd * 4 <= length and ((odd + start) * 4 <= length or length >= (6 if months == 1 else 3)):
-            runs.append((length - odd, changes, cost, chain[::-1], odd))
+        if weight * 4 <= length and ((weight + start) * 4 <= length or length >= (6 if months == 1 else 3)):
+            runs.append((length - weight, changes, cost, chain, odd))
     if not runs:
         return None
     *_, chain, odd = max(runs)
@@ -230,13 +240,15 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     found = []
     for key, items in groups.items():
         items.sort()
-        whole = _series(items, names[key], same_amount=False)
-        taken = set(whole["bookings"]) if whole else set()
         by_amount: dict[int, list[tuple[date, int, int]]] = defaultdict(list)
         for item in items:
-            if item[2] not in taken:
-                by_amount[item[1]].append(item)
+            by_amount[item[1]].append(item)
         parts = [s for part in by_amount.values() if (s := _series(part, names[key], same_amount=True))]
+        whole = _series(items, names[key], same_amount=False)
+        if whole and whole["irregular"] and sum(len(s["evidence"]) for s in parts) > len(whole["evidence"]):
+            whole = None  # equal amounts explain more bookings than one series with exceptions
+        if whole:
+            parts = [s for s in parts if not set(s["bookings"]) & set(whole["bookings"])]
         for series in [whole, *parts] if whole else parts:
             series["active"] = _day(series["next"]) + timedelta(_GRACE_DAYS) >= as_of
         # next to a series of the whole party an ended part is its own past, not a second contract

@@ -337,6 +337,7 @@ calendar = to_ics("Giro", result)                                              #
 
 - Findet monatliche, vierteljährliche, halbjährliche und jährliche Zahlungen mit üblichem Tag, Betrag, Belegen und Sicherheit. Eine monatliche Reihe braucht drei Buchungen; ab vierteljährlich genügen zwei ähnliche, gekennzeichnet als `low`.
 - Eine fehlende oder zusätzliche Buchung beendet die Reihe nicht: Bis zu eine von vier wird hingenommen, in `irregular` gezählt, im Blatt gezeigt und nie als `high` eingestuft. Nach einer längeren Pause zählt die jüngste Teilreihe, sobald sie sechs monatliche (sonst drei) Buchungen hat. Was unregelmäßiger ist, wird nicht vorausgerechnet; Ausgaben davon zählen zum Alltag.
+- Ein zweiter Vertrag beim selben Empfänger wird ab der dritten Buchung vorausgerechnet, bis dahin zählt er zum Alltag. Kommt seine allererste Buchung, bevor der bekannte Vertrag in dem Monat abgebucht ist, sieht das wie ein neuer Preis aus und ersetzt den bekannten Betrag, bis der bekannte Vertrag abgebucht ist.
 - Eine Fälligkeit am 29., 30. oder 31. rückt nur im kurzen Monat nach vorn.
 - Die Tage folgen dem TARGET-Bankkalender. Gehälter, die eine feste Zahl von Bankarbeitstagen vor Monatsende kommen, werden erkannt.
 - Alles nach dem Ausgangstag ist eine Schätzung. Bei wechselnden Beträgen zählt der letzte; `amount_min` und `amount_max` zeigen die Spanne.

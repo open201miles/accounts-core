@@ -244,6 +244,28 @@ def test_new_second_contract_with_a_similar_amount_is_not_lost():
         assert everyday_per_day(rows, [insurer], AS_OF) == pytest.approx(-55 * count / 90, abs=0.005)
 
 
+@pytest.mark.parametrize("start", [(2026, 10), (2026, 11), (2026, 12)])
+def test_second_contract_is_kept_on_every_day_of_the_month(start):
+    # on 4 January the new contract is booked and the known one is still due
+    old = monthly(-60, "Example Insurer", (2025, 1), 27, 5)
+    new = monthly(-55, "Example Insurer", start, 6, 1)
+    for missing in (None, old[22]):
+        rows = [r for r in old if r is not missing] + new
+        for day in range(1, 32):
+            as_of = f"2027-01-{day:02d}"
+            known = old + new if sum(r["date"] <= as_of for r in new) > 2 else old
+            due = sum(r["amount"] for r in known if as_of < r["date"] <= "2027-03-31")
+            found = find_recurring(rows, as_of)
+            assert project_balance(0, as_of, "2027-03-31", found)["days"][-1]["balance"] == due, as_of
+
+
+def test_new_amount_of_one_contract_is_no_second_contract():
+    rows = monthly(-60, "Example Insurer", (2025, 1), 24, 5) + monthly(-65, "Example Insurer", (2027, 1), 6, 5)
+    for as_of in ("2027-01-05", "2027-02-10", "2027-06-10"):
+        insurer = by_party(find_recurring([*rows, b("2027-01-12", -65, "Example Insurer")], as_of), "Example Insurer")
+        assert (insurer["amount"], insurer["active"]) == (-65, True)
+
+
 def test_ics_uid_of_a_contract_survives_a_second_contract():
     first = monthly(-60, "Example Insurer", (2025, 1), 30, 1)
     both = first + monthly(-55, "Example Insurer", (2026, 10), 9, 2)
