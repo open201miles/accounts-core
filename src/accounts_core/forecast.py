@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from bisect import bisect
 from calendar import monthrange
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -36,6 +35,7 @@ from .accounts import mask_ibans_in_text
 # months between two bookings -> accepted distance in days (banking-day shifts included)
 _CADENCES = {1: (24, 38), 3: (80, 101), 6: (170, 195), 12: (350, 381)}
 _GRACE_DAYS = 10
+_RECENT_DAYS = 100  # an unexplained booking is a reason to check for about three months
 MANUAL_START = "<!-- manual:start -->"
 MANUAL_END = "<!-- manual:end -->"
 
@@ -159,19 +159,11 @@ def _latest_run(items: list[tuple[date, int, int]], months: int) -> tuple[list[i
             chain.append(at)
             at = best[at][4]
         chain.reverse()
-        start, amounts = chain[0], {items[i][1] for i in chain}
+        start = chain[0]
         odd = missing + len(items) - start - length
-        if odd * 4 > length:
-            continue
-        # An amount of the chain that is also booked while the chain is at another one is a second contract, not a
-        # new price: each such booking weighs three times.
-        weight = odd
-        for i in set(range(start, len(items))).difference(chain):
-            at = bisect(chain, i)
-            weight += 2 * (items[i][1] in amounts and items[i][1] not in {items[j][1] for j in chain[at - 1:at + 1]})
         # a run behind unrelated older bookings needs more evidence than a history that fits as a whole
-        if weight * 4 <= length and ((weight + start) * 4 <= length or length >= (6 if months == 1 else 3)):
-            runs.append((length - weight, changes, cost, chain, odd))
+        if odd * 4 <= length and ((odd + start) * 4 <= length or length >= (6 if months == 1 else 3)):
+            runs.append((length - odd, changes, cost, chain, odd))
     if not runs:
         return None
     *_, chain, odd = max(runs)
@@ -221,11 +213,17 @@ def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -
     }
 
 
-def _same_amount(items: list[tuple[date, int, int]], party: str) -> list[dict]:
-    """Series among bookings of one amount: one, or two contracts with different or equal due days."""
+def _overdue(series: dict, as_of: date) -> int:
+    return (as_of - _day(series["next"])).days
+
+
+def _punctual(series: dict) -> bool:
+    return series["day"] < 0 or all(_fits(_day(d), series["day"]) for d in series["evidence"])
+
+
+def _same_amount(items: list[tuple[date, int, int]], party: str, as_of: date) -> list[dict]:
+    """Series among bookings of one amount: one, or two contracts told apart by their due day."""
     one = _series(items, party, same_amount=True)
-    if one and not one["irregular"]:
-        return [one]
     due = _due_day([i[0] for i in items])
     first: dict[date, tuple[date, int, int]] = {}
     rest = []
@@ -235,25 +233,87 @@ def _same_amount(items: list[tuple[date, int, int]], party: str) -> list[dict]:
         else:
             rest.append(item)
     known, second = (_series(part, party, same_amount=True) for part in (list(first.values()), rest))
+    # only the latest booking is off the due day, and too early: the known payment may still come
+    early = (known and rest == items[-1:] and items[0][1] < 0 and rest[0][0] < _day(known["next"])
+             and _overdue(known, as_of) <= _GRACE_DAYS)
+    if one and not one["irregular"] and not early:
+        return [one]
     if known and second:
         return [known, second]
-    if one and known and known["irregular"] < one["irregular"]:
-        # the additional bookings are no contract yet, but they must not move the dates of the known one
-        one |= {key: known[key] for key in ("day", "next", "anchor", "evidence")}
-    if not one and len(rest) < len(first):  # otherwise the due day is a coincidence, as with weekly shopping
-        one = known
+    # more bookings off the due day than on it: the day is a coincidence, as with weekly shopping
+    if known and len(rest) < len(first) and (early or not one or known["irregular"] < one["irregular"]):
+        odd = known["irregular"] + len(rest)
+        return [known | {"irregular": odd, "confidence": "medium", "bookings": [i[2] for i in items]}]
     return [one] if one else []
+
+
+def _contracts(items: list[tuple[date, int, int]], party: str, as_of: date) -> list[dict]:
+    """Contracts of one party in one direction.
+
+    Amounts seen at least three times are a contract each, the other bookings may be one more with a changing price.
+    Of these explanations the one with the fewest bookings left over counts. What stays in doubt is never dropped
+    but marked with ``check``, and the cautious reading is projected.
+    """
+    by_amount: dict[int, list[tuple[date, int, int]]] = defaultdict(list)
+    for item in items:
+        by_amount[item[1]].append(item)
+    parts = [s for part in by_amount.values() for s in _same_amount(part, party, as_of)]
+    running = [s for s in parts if _overdue(s, as_of) <= _GRACE_DAYS]
+    options = []
+    for own in (None, *running):  # the running contract the other bookings belong to, as its earlier or new price
+        others = [s for s in running if s is not own]
+        taken = {i for s in others for i in s["bookings"]}
+        free = [i for i in items if i[2] not in taken]
+        rest = _series(free, party, same_amount=False)
+        if rest and own and rest["amount"] == own["amount"]:  # the earlier price must not bring another due day
+            rest |= {key: own[key] for key in ("months", "day", "next", "anchor")}
+        if rest or not own:
+            found = [*others, rest] if rest else others
+            left = len(items) - len({i for s in found for i in s["bookings"]})
+            options.append((left, sum(s["irregular"] for s in found), len(found), len(options), own, rest, free, found))
+    *_, own, rest, free, found = min(options, key=lambda o: o[:4])
+    outflow = items[0][1] < 0
+    # A booking before the due day may be the known payment or the first one of a second contract: until the known
+    # payment is overdue both are projected, of two incomes only the known one.
+    if rest and not own:  # a price seen less than three times: what was known before the latest booking?
+        own = _series([i for i in free if i[0] < _day(rest["evidence"][-1])], party, same_amount=False)
+        if own and (_overdue(own, as_of) > _GRACE_DAYS or not _punctual(own)):
+            own = None
+    doubt = bool(rest and own) and own["evidence"][-1] < rest["evidence"][-1] < own["next"]
+    if doubt:
+        new = found.pop()
+        found.append(own)
+        if outflow:
+            found.append(new | {"evidence": new["evidence"][-1:], "confidence": "low"})
+    covered = {i for s in found for i in s["bookings"]}
+    found += [s for s in parts if not covered & set(s["bookings"])]
+    since = as_of - timedelta(_RECENT_DAYS)
+    recent = {i[2] for i in items if i[0] > since}
+    settled = {i for s in parts if len(s["evidence"]) > 3 or _punctual(s) for i in s["bookings"]}
+    check = (
+        doubt
+        or len(recent) > sum(_day(d) > since for s in found for d in s["evidence"])  # a booking left over
+        or (len(found) > 1 and not recent <= settled)  # whose new price is it?
+        or (len({s["amount"] for s in found}) < len(found) and any(s["irregular"] for s in found))  # told apart by day only
+    )
+    for series in found:
+        series["check"] = check
+        # unexplained bookings may be the new price of a contract that seems to have ended
+        series["active"] = _overdue(series, as_of) <= (_RECENT_DAYS if check and outflow else _GRACE_DAYS)
+    return found
 
 
 def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     """Monthly, quarterly, half-yearly and yearly payments in ``bookings`` up to ``as_of``.
 
-    Bookings are grouped by party and direction. If a party as a whole is not
-    regular (two contracts with one insurer, a payment service), groups of
-    equal amounts are tried. ``active`` is false once a payment is overdue by
-    more than ten days; such series are reported but never projected.
-    ``irregular`` counts missing and additional bookings: up to one in four is
-    accepted and lowers the confidence. ``id`` names the series across imports.
+    Bookings are grouped by party and direction; one party can have several
+    contracts. ``active`` is false once a payment is overdue by more than ten
+    days; such series are reported but never projected. ``irregular`` counts
+    missing and additional bookings: up to one in four is accepted and lowers
+    the confidence. ``check`` is true if the bookings of the party leave a
+    doubt (a second contract or a new price, a booking that fits no series):
+    then every payment in question is projected, rather one too many than one
+    too few, and a person should look. ``id`` names the series across imports.
     """
     # ponytail: exact party names after case/space folding; add a mapping if banks start to vary them per booking
     as_of = _day(as_of)
@@ -270,21 +330,7 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     found = []
     for key, items in groups.items():
         items.sort()
-        by_amount: dict[int, list[tuple[date, int, int]]] = defaultdict(list)
-        for item in items:
-            by_amount[item[1]].append(item)
-        parts = [s for part in by_amount.values() for s in _same_amount(part, names[key])]
-        whole = _series(items, names[key], same_amount=False)
-        if whole and whole["irregular"] and parts and (
-            len(by_amount) == 1 or sum(len(s["evidence"]) for s in parts) > len(whole["evidence"])
-        ):
-            whole = None  # equal amounts explain more bookings than one series with exceptions
-        if whole:
-            parts = [s for s in parts if not set(s["bookings"]) & set(whole["bookings"])]
-        for series in [whole, *parts] if whole else parts:
-            series["active"] = _day(series["next"]) + timedelta(_GRACE_DAYS) >= as_of
-        # next to a series of the whole party an ended part is its own past, not a second contract
-        parts = [whole, *(s for s in parts if s["active"])] if whole else parts
+        parts = _contracts(items, names[key], as_of)
         ids: set[str] = set()
         for series in sorted(parts, key=lambda s: (s["evidence"][0], s["amount"])):
             name = "|".join([mask_ibans_in_text(key[0]), "in" if key[1] else "out", str(series["months"])])
@@ -417,6 +463,7 @@ _TEXT = {
         "zero": "below 0 from", "limit": "overdraft not enough from", "low": "lowest balance", "never": "not in this period",
         "regular": "Regular payments", "cols": "| Payment | Amount | Every | Next | Certainty | Seen |",
         "every": {1: "month", 3: "3 months", 6: "6 months", 12: "year"}, "ended": "no longer seen", "odd": "irregular",
+        "check": "please check", "why": "several contracts or a new price are possible, calculated cautiously",
         "sure": {"high": "high", "medium": "medium", "low": "low"},
         "manual": "Own entries", "hint": "This table survives the next import. First date, amount, payment, repeat in months (0 = once).",
         "head": "| Date | Amount | Payment | Months |", "daily": "Day by day", "day_cols": "| Day | Payments | Balance |",
@@ -427,6 +474,7 @@ _TEXT = {
         "zero": "unter 0 ab", "limit": "Dispo reicht nicht ab", "low": "tiefster Stand", "never": "nicht im Zeitraum",
         "regular": "Regelmäßige Zahlungen", "cols": "| Zahlung | Betrag | Alle | Nächste | Sicherheit | Belege |",
         "every": {1: "Monat", 3: "3 Monate", 6: "6 Monate", 12: "Jahr"}, "ended": "nicht mehr gesehen", "odd": "unregelmäßig",
+        "check": "bitte prüfen", "why": "mehrere Verträge oder ein neuer Preis möglich, vorsichtig gerechnet",
         "sure": {"high": "hoch", "medium": "mittel", "low": "niedrig"},
         "manual": "Eigene Einträge", "hint": "Diese Tabelle bleibt beim nächsten Import erhalten. Erstes Datum, Betrag, Zahlung, Wiederholung in Monaten (0 = einmal).",
         "head": "| Datum | Betrag | Zahlung | Monate |", "daily": "Tag für Tag", "day_cols": "| Tag | Zahlungen | Stand |",
@@ -443,7 +491,7 @@ def monthly_sheet(
     account: str, projection: dict, series: Iterable[dict], previous: str | None = None, lang: str = "de", currency: str = "EUR"
 ) -> str:
     """Markdown sheet for one account; the hand-written block of ``previous`` is carried over unchanged."""
-    t = _TEXT[lang]
+    t, series = _TEXT[lang], list(series)
 
     def money(value: float) -> str:
         return f"{value:.2f} {currency}"
@@ -457,12 +505,13 @@ def monthly_sheet(
         f"## {t['tight']}", "",
         f"- {t['zero']}: {projection['below_zero'] or t['never']}",
         f"- {t['limit']}: {projection['below_overdraft'] or t['never']}",
-        f"- {t['low']}: {money(low['balance'])} ({low['date']})", "",
+        f"- {t['low']}: {money(low['balance'])} ({low['date']})",
+        *(f"- **{t['check']}**: {_cell(party)} ({t['why']})" for party in sorted({s["party"] for s in series if s["check"]})), "",
         f"## {t['regular']}", "", t["cols"], "|---|---|---|---|---|---|",
     ]
     lines += [
         f"| {_cell(s['party'])} | {money(s['amount'])} | {t['every'][s['months']]} | "
-        f"{s['next'] if s['active'] else t['ended']} | {t['sure'][s['confidence']]} | "
+        f"{s['next'] if s['active'] else t['ended']} | {t['sure'][s['confidence']]}{', **' + t['check'] + '**' if s['check'] else ''} | "
         f"{len(s['evidence'])}{', ' + str(s['irregular']) + ' ' + t['odd'] if s['irregular'] else ''} |"
         for s in series
     ]

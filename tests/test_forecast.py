@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Forecast tests. All parties, amounts and accounts are invented."""
+from collections import Counter
 from datetime import date, timedelta
 
 import pytest
@@ -59,6 +60,12 @@ def test_find_recurring_cadence_day_and_confidence():
     assert (club["months"], club["amount"], club["confidence"], club["next"]) == (12, -102, "low", "2027-03-10")
     assert not any(s["party"] == "Example Market" for s in found)
     assert not by_party(found, "Example Stream")["active"]
+
+
+def test_changing_salary_at_the_end_of_the_month():
+    found = find_recurring([r | {"amount": 2000 + 13 * n} for n, r in enumerate(SALARY)], AS_OF)
+    salary = by_party(found, "Example Employer")
+    assert (salary["day"], salary["next"], salary["amount"], salary["check"]) == (-2, "2027-01-28", 2052, False)
 
 
 def test_bookings_after_as_of_are_ignored():
@@ -248,39 +255,61 @@ CLOSED = {"2025-01-01", "2025-04-18", "2025-04-21", "2025-05-01", "2025-12-25", 
           "2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-12-25", "2027-01-01", "2027-03-26", "2027-03-29"}
 
 
-def expected_bookings(amount, count, day):
-    """Bookings from ``count`` months before January 2027 to March 2027, worked out without the module."""
+def expected_bookings(amount, count, day, new_price=None):
+    """Bookings from ``count`` months before January 2027 to March 2027, worked out without the module.
+
+    ``new_price`` is (amount, month), month 24 is January 2027.
+    """
     rows = []
-    for month in range(24 - count, 27):
-        year, month = 2025 + month // 12, month % 12 + 1
+    for index in range(24 - count, 27):
+        year, month = 2025 + index // 12, index % 12 + 1
         last = (date(year + month // 12, month % 12 + 1, 1) - timedelta(1)).day
         booked = date(year, month, min(day, last))
         while booked.weekday() > 4 or booked.isoformat() in CLOSED:
             booked += timedelta(1)
-        rows.append(b(booked.isoformat(), amount, "Example Insurer"))
+        current = new_price[0] if new_price and index >= new_price[1] else amount
+        rows.append(b(booked.isoformat(), current, "Example Insurer"))
     return rows
 
 
-@pytest.mark.parametrize(("amounts", "days", "counts", "missing"), [
-    ((-60, -55), (5, 1), (24, 3), None),  # on 4 January the new contract is booked, the known one is still due
-    ((-60, -55), (5, 1), (24, 1), None),
-    ((-60, -55), (5, 1), (24, 3), 22),
-    ((-60, -61), (1, 2), (24, 12), None),
-    ((-60, -90), (28, 3), (4, 2), None),
-    ((-60, -60), (5, 1), (24, 1), None),  # two contracts with the same amount
-    ((-60, -60), (5, 20), (24, 24), None),
-    ((-60, -60), (10, 10), (12, 2), 8),
+@pytest.mark.parametrize(("known", "new", "missing", "exact"), [
+    # examples of the reviews: bookings of the known and of the new contract, a missing booking of the known one
+    ((-60, 24, 1), (-55, 3, 2), None, True),
+    ((-60, 24, 5), (-55, 3, 1), None, True),  # on 4 January the new contract is booked, the known one is still due
+    ((-60, 24, 5), (-55, 1, 1), None, False),
+    ((-60, 24, 5), (-55, 2, 1), None, False),
+    ((-60, 24, 5), (-55, 3, 1), 22, True),
+    ((-60, 24, 1), (-61, 12, 2), None, True),
+    ((-60, 4, 28), (-90, 2, 3), None, True),
+    ((-60, 24, 5), (-60, 1, 1), None, False),  # two contracts with the same amount
+    ((-60, 24, 5), (-60, 24, 20), None, True),
+    ((-60, 12, 10), (-60, 2, 10), 8, True),
+    ((-60, 24, 5, (-65, 24)), (-30, 5, 15), None, True),  # a new price next to a second contract
+    ((-60, 24, 5, (-65, 24)), (-30, 24, 15), None, True),
+    ((-60, 24, 5, (-65, 24)), (-30, 24, 15, (-33, 24)), None, False),
+    ((-60, 12, 1, (-66, 24)), (-60, 12, 6, (-66, 22)), None, False),  # same old and same new amount
 ])
-def test_two_contracts_match_an_independent_expectation_on_every_day(amounts, days, counts, missing):
-    known, new = (expected_bookings(*c) for c in zip(amounts, counts, days, strict=True))
+def test_no_payment_is_missing_without_a_hint(known, new, missing, exact):
+    known, new = expected_bookings(*known), expected_bookings(*new)
     if missing:
         del known[missing]
     for day in range(1, 32):
         as_of = f"2027-01-{day:02d}"
-        contracts = [c for c in (known, new) if sum(r["date"] <= as_of for r in c) > 2]
-        due = sorted(r["amount"] for c in contracts for r in c if as_of < r["date"] <= "2027-03-31")
-        result = project_balance(0, as_of, "2027-03-31", find_recurring(known + new, as_of))
-        assert sorted(p["amount"] for d in result["days"] for p in d["payments"]) == due, as_of
+        found = find_recurring(known + new, as_of)
+        result = project_balance(0, as_of, "2027-03-31", found)
+        planned = Counter(p["amount"] for d in result["days"] for p in d["payments"])
+        due, check = Counter(), any(s["check"] for s in found)
+        for contract in (known, new):
+            seen = [r["amount"] for r in contract if r["date"] <= as_of]
+            if len(seen) > 2:
+                due[seen[-1]] += sum(as_of < r["date"] <= "2027-03-31" for r in contract)
+            else:
+                assert check, as_of  # too few bookings for a series of its own
+        assert check or planned == due, as_of
+        if exact:
+            assert planned == due, as_of
+        else:  # cautious: never fewer payments than are due
+            assert planned.total() >= due.total(), as_of
 
 
 def test_new_amount_of_one_contract_is_no_second_contract():
@@ -288,6 +317,27 @@ def test_new_amount_of_one_contract_is_no_second_contract():
     for as_of in ("2027-01-05", "2027-02-10", "2027-06-10"):
         insurer = by_party(find_recurring([*rows, b("2027-01-12", -65, "Example Insurer")], as_of), "Example Insurer")
         assert (insurer["amount"], insurer["active"]) == (-65, True)
+    assert not by_party(find_recurring(rows, "2027-01-06"), "Example Insurer")["check"]  # on the due day: no doubt
+
+
+def test_booking_before_the_due_day_is_projected_cautiously_and_marked():
+    for sign, amounts in ((-1, [-60, -55]), (1, [60])):  # of two possible incomes only the known one counts
+        rows = [*monthly(60 * sign, "Example Party", (2025, 1), 24, 15), b("2027-01-08", 55 * sign, "Example Party")]
+        found = find_recurring(rows, "2027-01-11")
+        assert sorted(s["amount"] for s in found) == amounts and all(s["check"] for s in found)
+        sheet = monthly_sheet("Giro", project_balance(0, "2027-01-11", "2027-02-28", found), found)
+        assert "- **bitte prüfen**: Example Party (" in sheet and ", **bitte prüfen** |" in sheet
+    found = find_recurring(RENT, AS_OF)
+    assert "prüfen" not in monthly_sheet("Giro", project_balance(0, AS_OF, "2027-02-28", found), found)
+
+
+def test_ics_uid_of_a_contract_survives_an_old_price_and_a_second_contract():
+    first = monthly(-50, "Example Insurer", (2024, 1), 12, 5) + monthly(-60, "Example Insurer", (2025, 1), 36, 5)
+    both = first + monthly(-30, "Example Insurer", (2026, 10), 15, 15)
+    days = ("2026-09-20", "2026-11-20", "2027-01-20", "2027-06-20")
+    calendar = calendar_after(both, *days, until="2027-12-31")
+    assert [e for e in calendar if e[1].endswith("-60.00")] == calendar_after(first, *days, until="2027-12-31")
+    assert len(calendar) == len(set(calendar))
 
 
 def test_ics_uid_of_a_contract_survives_a_second_contract():
@@ -303,7 +353,7 @@ def test_ics_uid_of_a_contract_survives_a_second_contract():
 
 def test_latest_run_counts_after_a_long_pause():
     rows = monthly(-20, "Example Gym", (2024, 1), 14, 5) + monthly(-25, "Example Gym", (2026, 7), 6, 15)
-    gym = by_party(find_recurring(rows, AS_OF), "Example Gym")
+    gym = by_party(find_recurring(rows, AS_OF), "Example Gym", -25)
     assert (gym["day"], gym["amount"], gym["next"], len(gym["evidence"])) == (15, -25, "2027-01-15", 6)
 
 
