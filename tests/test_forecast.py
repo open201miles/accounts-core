@@ -408,6 +408,48 @@ def test_two_quarterly_incomes_read_as_one_with_a_gap_are_marked(as_of, rows):
     assert project_balance(0, as_of, "2027-03-31", found)["check"] == ["Example Payer"]
 
 
+MONTHLY = (-25, " ".join(f"{2025 + m // 12}-{m % 12 + 1:02}-15" for m in range(25)))
+
+
+def contracts(*parts):
+    return [b(day, amount, "Example Insurer") for amount, days in parts for day in days.split()]
+
+
+@pytest.mark.parametrize("parts, due", [
+    (((-60, "2025-02-10 2026-02-10"), (-320, "2025-03-03 2026-03-02")), -380),
+    (((-60, "2025-02-10 2026-02-10"), (-320, "2025-03-03 2026-03-02"), MONTHLY), -430),
+    (((-60, "2026-03-10 2026-09-10"), (-210, "2026-03-20 2026-09-21")), -270),
+])
+def test_two_rare_contracts_of_one_party_are_projected(parts, due):
+    result = project_balance(0, "2027-01-15", "2027-03-31", find_recurring(contracts(*parts), "2027-01-15"))
+    assert sum(p["amount"] for d in result["days"] for p in d["payments"]) == due
+    assert result["check"] == ["Example Insurer"]
+
+
+@pytest.mark.parametrize("as_of, parts", [  # the last booking of one contract is due again in no series found
+    ("2027-01-15", ((-110, "2025-03-20 2026-03-20"), (-60, "2025-10-01 2026-10-01"))),  # half a year apart
+    ("2027-05-18", ((-75, "2027-02-12 2027-05-12"), (-60, "2026-05-21 2026-11-23"))),  # read as one quarterly price
+    ("2027-01-21", ((-60, "2026-04-07 2026-10-05"), (-60, "2025-10-03 2026-10-05"))),  # booked twice on one day
+    ("2027-09-25", ((-320, "2026-12-28 2027-03-25 2027-06-25"), (-320, "2026-09-21 2027-09-21"))),  # known by the day
+    ("2027-10-13", ((-60, "2026-08-03 2027-08-02"), (-60, "2026-11-02"), (-61.2, "2027-05-03"))),  # price up and down
+])
+def test_rare_contract_hidden_by_another_one_is_named(as_of, parts):
+    found = find_recurring(contracts(*parts), as_of)
+    assert project_balance(0, as_of, "2028-12-31", found)["check"] == ["Example Insurer"]
+
+
+@pytest.mark.parametrize("parts", [
+    ((-60, "2025-02-10 2026-02-10"),),
+    ((-60, "2024-02-12 2025-02-10"), (-63, "2026-02-10")),
+    ((-60, "2025-07-10 2025-10-10 2026-01-12 2026-04-10"), (-62, "2026-07-10 2026-10-12 2027-01-11")),
+    (MONTHLY, (-320, "2025-03-03 2026-03-02")),
+    (MONTHLY,),
+])
+def test_clear_contracts_have_no_mark(parts):
+    found = find_recurring(contracts(*parts), "2027-01-15")
+    assert found and not any(s["check"] for s in found)
+
+
 def test_party_name_cannot_break_the_manual_block():
     old = sheet_with("| 2027-01-20 | -40 | Gift | 0 |")
     for marker in (MANUAL_START, MANUAL_END, "<!--", "<!<!----"):

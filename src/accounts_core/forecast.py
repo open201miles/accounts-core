@@ -180,7 +180,7 @@ def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -
             continue
         chain, odd = run
         amounts = [items[i][1] for i in chain]
-        steady = max(map(abs, amounts)) <= min(map(abs, amounts)) * 1.05
+        steady = _steady(*amounts)
         if len(chain) >= (3 if same_amount or months == 1 or not steady else 2):
             break
     else:
@@ -255,6 +255,65 @@ def _same_amount(items: list[tuple[date, int, int]], party: str, as_of: date) ->
     return [one] if one else []
 
 
+def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) -> bool:
+    """Whether a payment that would be a contract on its own is due again in no series of ``found``.
+
+    Such a payment repeats the amount and the due day of one a quarter, half a year or a year before. The series
+    that holds both explains it, unless they look like a contract of their own in there, see ``_explains``.
+    """
+    booked = Counter((day, cents) for day, cents, _ in items)
+    chains = [
+        (s, {i[0]: i[1] for i in items if i[2] in s["bookings"] and i[0].isoformat() in s["evidence"]})
+        for s in found
+        if s["months"] and not (s["irregular"] and _overdue(s, as_of) > _GRACE_DAYS)  # had gaps before, may go on
+    ]
+    # A slightly changed price counts as the same amount, among many bookings without a series it is a coincidence.
+    covered = {i for s in found for i in s["bookings"]}
+    alike = _steady if sum(as_of - d < timedelta(381) for d, _, i in items if i not in covered) <= 12 else int.__eq__
+    for months, (low, high) in _CADENCES.items():
+        if months == 1:  # a young monthly contract is a booking left over
+            continue
+        for (day, cents), count in booked.items():
+            if (as_of - day).days > high:
+                continue
+            earlier = [
+                (d, c) for d, c in booked if low <= (day - d).days <= high and alike(c, cents) and _same_due_day(d, day)
+            ]
+            if earlier and count > sum(_explains(s, chain, months, day, cents) for s, chain in chains):
+                return True
+            if any(booked[d, c] > sum(chain.get(d) == c for _, chain in chains) for d, c in earlier):
+                return True  # one of them is left over
+    return False
+
+
+def _steady(*cents: int) -> bool:
+    return max(map(abs, cents)) <= min(map(abs, cents)) * 1.05
+
+
+def _same_due_day(one: date, other: date) -> bool:
+    return any(_due_date(one, due) and _due_date(other, due) for due in (*range(1, 32), -1, -2, -3))
+
+
+def _explains(series: dict, chain: dict[date, int], months: int, day: date, cents: int) -> bool:
+    """Whether the booking on ``day`` and the one like it ``months`` before are just two payments of ``series``."""
+    step, (low, high) = series["months"], _CADENCES[months]
+
+    def like(day: date) -> list[date]:
+        return [d for d in chain if low <= (day - d).days <= high and _steady(chain[d], chain[day])]
+
+    if months % step or chain.get(day) != cents or not like(day) or round((_day(series["next"]) - day).days / 30.44) % step:
+        return False
+    prices = [chain[d] for d in sorted(chain) if like(day)[-1] <= d <= day]
+    if sorted(prices) not in (prices, prices[::-1]):  # up and down again: contracts taking turns, or a changing bill
+        latest = {d: chain[d] for d in chain if d > max(chain) - timedelta(low)}
+        bill = step == 1 and not series["irregular"] and (_steady(*latest.values()) or not all(map(like, latest)))
+        return bill and (cents < 0 or prices[0] != cents or min(latest.values()) >= _cents(series["amount"]))
+    if not _steady(cents, _cents(series["amount"])) and len(prices) <= months // step:
+        return False  # an earlier price and a gap
+    off = [d for d in chain if not _due_date(d, series["day"])]
+    return day not in off or 2 * sum(_same_due_day(d, day) for d in off) <= len(off)  # most of them on one other day
+
+
 def _contracts(items: list[tuple[date, int, int]], party: str, as_of: date) -> list[dict]:
     """Contracts of one party in one direction.
 
@@ -295,11 +354,18 @@ def _contracts(items: list[tuple[date, int, int]], party: str, as_of: date) -> l
             found.append(new | {"evidence": new["evidence"][-1:], "confidence": "low"})
     covered = {i for s in found for i in s["bookings"]}
     found += [s for s in parts if not covered & set(s["bookings"])]
+    covered = {i for s in found for i in s["bookings"]}
+    for part in by_amount.values():  # booked only twice, but like a contract: it may be due again
+        pair = _series(part, party, same_amount=False) if outflow and len(part) == 2 else None
+        if pair and not covered & set(pair["bookings"]) and _punctual(pair):
+            found.append(pair)
+            doubt = len(found) > 1
     since = as_of - timedelta(_RECENT_DAYS)
     recent = {i[2] for i in items if i[0] > since}
     settled = {i for s in parts if len(s["evidence"]) > 3 or _punctual(s) for i in s["bookings"]}
     check = (
         doubt
+        or _hidden(items, found, as_of)
         or len(recent) > sum(_day(d) > since for s in found for d in s["evidence"])  # a booking left over
         or (len(found) > 1 and not recent <= settled)  # whose new price is it?
         or any(s["irregular"] > 1 for s in found)
@@ -314,10 +380,12 @@ def _contracts(items: list[tuple[date, int, int]], party: str, as_of: date) -> l
 
 
 def _unclear(items: list[tuple[date, int, int]], party: str, as_of: date) -> list[dict]:
-    """A note instead of a series: one amount three times within a year, or three incomes, but no cadence."""
+    """A note instead of a series: one amount three times within a year, three incomes or a hidden contract."""
     year = [i for i in items if i[0] > as_of - timedelta(365)]
-    if len(year) < 3 or (year[0][1] < 0 and max(Counter(i[1] for i in year).values()) < 3):
+    often = len(year) > 2 and (year[0][1] > 0 or max(Counter(i[1] for i in year).values()) > 2)
+    if not often and not _hidden(items, [], as_of):
         return []
+    year = year or items
     amounts = [i[1] / 100 for i in year]
     return [{
         "party": mask_ibans_in_text(party), "months": 0, "day": 0, "amount": amounts[-1], "amount_min": min(amounts),
@@ -337,8 +405,9 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     doubt (a second contract or a new price, a booking that fits no series):
     then every payment in question is projected, rather one too many than one
     too few, and a person should look. ``months`` 0 is a note, not a series: the
-    party repeats an amount (or pays in) without a clear cadence, nothing is
-    projected and its bookings stay in everyday spending. ``id`` names the
+    party repeats an amount (or pays in) without a clear cadence or may have a
+    quarterly to yearly contract that fits no series, nothing is projected and
+    its bookings stay in everyday spending. ``id`` names the
     series across imports.
     """
     # ponytail: exact party names after case/space folding; add a mapping if banks start to vary them per booking
