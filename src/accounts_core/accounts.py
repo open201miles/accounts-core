@@ -13,8 +13,8 @@ Contract (same as ``assistant-core``, the wave-1 sibling module):
   ``bank_accounts`` table and creates nothing.
 * **No UI toolkit, no HTTP, no XML parsing.** Consumers wire their endpoints
   against this API and hand ``persist_camt_balances`` already-parsed balance
-  dicts (the shape BACH's ``CamtParser.parse_balances()`` returns) -- the CAMT
-  file format itself stays a BACH-side concern.
+  dicts (the shape BACH's ``CamtParser.parse_balances()`` and the ``balances``
+  of ``read_statement`` have) -- file formats are the business of ``statements``.
 * **Behaviour identical to BACH.** Every statement below is the one BACH ran
   before the extraction; only the call site moved.
 

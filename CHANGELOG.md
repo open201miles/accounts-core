@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Statement import (`accounts_core.statements`):** `read_statement` reads bookings and closing balances from an exported CAMT.053/052 file (versions 02 to 08, also zipped) or a CSV table, `merge_bookings` recognises bookings already imported. Standard library only, no bank connection, no tables.
 - **Account forecast (`accounts_core.forecast`):** `find_recurring`, `everyday_per_day`, `project_balance`, `monthly_sheet`, `read_manual_entries` and `to_ics`. Works on bookings the consumer already imported, adds no tables and no dependencies.
 
 ### Security Contact Fallback (2026-12-14)

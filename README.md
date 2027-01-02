@@ -59,6 +59,7 @@ pattern as [assistant-core](https://github.com/ellmos-ai/assistant-core).
 - **Strict Allowlist Transit Projection:** Projects exactly 5 sanitized fields (`name`, `account_type`, `balance`, `balance_date`, `iban_masked`), eliminating data leakage risks by construction.
 - **Guaranteed IBAN Masking:** Bank identifiers (account number, BIC, bank name, holder name) never leave the core boundary; IBAN strings are masked to the last 4 characters.
 - **100% Local-First & Zero Egress:** Zero external network calls, zero sockets, zero telemetry. Pure standard library execution in user space (`RunAsInvoker`).
+- **Statement Import:** Reads bookings and closing balances from the file exported at the bank (CAMT.053/052 or CSV), names what it leaves out and recognises bookings already imported. No bank connection.
 - **Account Forecast:** Derives recurring payments from imported bookings, projects the balance day by day and writes a monthly sheet whose hand-written entries survive the next import.
 - **Immutable Source Isolation:** Source database is opened with explicit `mode=ro` during publishing; source, projection, and checkpoint paths must remain strictly distinct.
 
@@ -228,9 +229,9 @@ sequenceDiagram
 
 - **One data canon:** `AccountStore` is handed the consumer's SQLite path (BACH: `bach.db`) and
   works on the existing `bank_accounts` table. It creates no tables and keeps no data of its own.
-- **No UI toolkit, no HTTP, no XML parsing:** Consumers wire endpoints against this API and hand
-  `persist_camt_balances` already-parsed balance dicts (the shape BACH's `CamtParser.parse_balances()`
-  returns) -- the CAMT file format stays a BACH-side concern.
+- **No UI toolkit, no HTTP, no file access:** Consumers wire endpoints against this API and hand
+  `persist_camt_balances` already-parsed balance dicts (the shape BACH's `CamtParser.parse_balances()` and
+  the `balances` of `read_statement` have). `read_statement` takes the bytes of a file and stores nothing.
 - **Behaviour identical to BACH:** Every SQL statement is the one BACH ran before the extraction;
   only the call site moved.
 - **`credits` (Kredite) is out of wave 1:** A related but separate domain per the analysis; add it
@@ -307,7 +308,7 @@ store.list_accounts()
 store.update_account(account_id, "Neuer Name", bank_name="Sparkasse")
 store.delete_account(account_id)
 
-# CAMT import: hand it already-parsed balances (BACH's CamtParser.parse_balances() shape)
+# CAMT import: hand it already-parsed balances, e.g. read_statement(data)["balances"]
 store.persist_camt_balances([{"iban": "DE89370400440532013000", "balance": 1234.56, "currency": "EUR", "date": "2026-09-01"}])
 
 # Read-only projection for other consumers (OCEAN via sqlite-transit-sync, wave 3)
@@ -315,6 +316,25 @@ projection = store.transit_projection()
 # -> [{"name": "Girokonto", "account_type": "girokonto", "balance": 1234.56,
 #      "balance_date": "2026-09-01", "iban_masked": "****************3000"}]
 ```
+
+---
+
+### Statement import
+
+```python
+from accounts_core import merge_bookings, read_statement
+
+statement = read_statement(uploaded_bytes)                     # CAMT.053/052, a ZIP of them, or CSV
+bookings = merge_bookings(stored, statement["bookings"])       # the consumer stores them
+statement["balances"]                                          # fits AccountStore.persist_camt_balances
+statement["skipped"]                                           # [{"where": "line 4", "reason": "not booked yet"}]
+```
+
+- Reads a file the user exported at the bank. There is no bank connection, and nothing is stored or sent.
+- **CAMT:** statements (053) and account reports (052), versions 02 to 08. Notifications (054) are refused, they repeat bookings. The sign is the effect on the account, for returned payments too.
+- **CSV:** the first row that names a booking day, an amount and the other party in German or English, with lines of any kind above it. Separate debit and credit columns or a column with `S`/`H` are understood. Dates with slashes are refused because day and month cannot be told apart. The balance is taken only from a running balance that adds up.
+- **Nothing is left out silently:** pending and unreadable entries are listed in `skipped`; show them to the user. A table without any negative amount is named there as well. A file that cannot be read raises a `ValueError` that says why.
+- A booking is recognised again by account, currency, day, amount and party; equal payments on one day are counted. **Limit:** if a bank spells a party differently in its CSV and its CAMT file, importing both counts it twice. A CSV that does not name its account gives `account` `""`; set it before merging.
 
 ---
 
@@ -439,10 +459,12 @@ accounts-core/
 │       ├── __init__.py            # Public module exports and package version
 │       ├── accounts.py            # AccountStore, transit projection, CAMT balance persistence
 │       ├── forecast.py            # Recurring payments, balance day by day, monthly sheet, calendar export
+│       ├── statements.py          # Bookings and balances from CAMT and CSV files
 │       └── transit_publisher.py   # Atomic read-only transit snapshot publisher
 ├── tests/
 │   ├── test_accounts.py           # Domain tests against exact BACH bank_accounts schema
 │   ├── test_forecast.py           # Forecast tests with invented data
+│   ├── test_statements.py         # Import tests with invented files
 │   ├── test_metadata.py           # Contract tests for navigation, personas, matrix, SLAs, SBOM
 │   └── test_transit_publisher.py  # Publisher snapshot and checkpoint verification
 ├── .github/

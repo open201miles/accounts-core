@@ -15,6 +15,7 @@
 - `README_de.md`: German contract, API usage, visual architecture, 18-Punkte-Schnellnavigation, invariants, and privacy allowlist.
 - `src/accounts_core/accounts.py`: AccountStore, transit projection, and CAMT balance persistence.
 - `src/accounts_core/forecast.py`: Recurring payments, day-by-day balance projection, monthly sheet with a user-owned block, and calendar export. Takes already imported bookings; stores and sends nothing.
+- `src/accounts_core/statements.py`: Bookings and closing balances from an exported CAMT.053/052 or CSV file (bytes in, dicts out), plus merging of repeated imports. Lists what it skips; stores and sends nothing.
 - `src/accounts_core/__init__.py`: Public API exports and module version.
 - `tests/test_accounts.py`: Behavioural tests against the exact BACH bank_accounts DDL.
 - `tests/test_metadata.py`: Automated metadata, security policy, CI integrity, and documentation parity contract tests.
@@ -40,7 +41,7 @@
 - `INV-ACC-04` (Zero Network Egress & Pure Local-First): 100% offline, zero network egress, stdlib-only, unprivileged user mode (RunAsInvoker).
 - `INV-ACC-05` (Immutable Source Isolation): Source DB opened with `mode=ro`; source, destination, and checkpoint must be 3 distinct paths.
 - `INV-ACC-06` (Atomic Snapshot Publishing): Published transit snapshots written to temporary files and renamed atomically.
-- `INV-ACC-07` (Idempotent CAMT Balance Ingestion): CAMT balance persistence expects pre-parsed dictionaries; XML parsing is externalized to consumer; reports genuine German UTF-8 messages.
+- `INV-ACC-07` (Idempotent CAMT Balance Ingestion): CAMT balance persistence expects pre-parsed dictionaries; file formats are read by `statements.py`; reports genuine German UTF-8 messages.
 - `INV-ACC-08` (Deterministic Fail-Closed Error Handling): Strict typed exceptions on missing files, non-existent accounts, or path conflicts.
 - `INV-ACC-09` (User-Mode Non-Elevation / RunAsInvoker): Certified execution under standard user privileges with zero elevation requirements.
 - `INV-ACC-10` (48h SLA & Security Policy): Explicit 48h response and 5-day triage SLA backed by contract test suite.
