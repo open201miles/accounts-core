@@ -40,7 +40,7 @@ _COLUMNS = {
               "auftraggeberbeguenstigter", "beguenstigterauftraggeber", "empfaengerauftraggeber", "partnername",
               "zahlungsbeteiligter", "gegenpartei", "name", "counterparty", "partner"),
     "payee": ("zahlungsempfaengerin", "zahlungsempfaenger", "empfaenger", "beguenstigter", "payee"),
-    "payer": ("zahlungspflichtiger", "zahlungspflichtige", "auftraggeber", "payer"),
+    "payer": ("zahlungspflichtiger", "zahlungspflichtige", "auftraggeber", "payer", "sender"),
     "text": ("buchungstext", "umsatztyp", "umsatzart", "vorgang", "type", "transactiontype"),
     "purpose": ("verwendungszweck", "paymentreference", "reference", "description", "purpose"),
     "status": ("status", "info", "state"),
@@ -282,7 +282,9 @@ def _csv(content: bytes, result: dict) -> None:
         try:
             if re.search(r"vorgemerkt|pending", cells.get("status", ""), re.IGNORECASE):
                 raise ValueError("not booked yet")
-            if "amount" in cells:
+            if {"anfangssaldo", "endsaldo"} & set(map(_plain, row)):
+                raise ValueError("a balance, not a booking")
+            if cells.get("amount") or not {"debit", "credit"} <= cells.keys():  # some files fill only one of them
                 cents = _amount(cells["amount"])
                 if sign is not None:
                     cents *= 1 if row[sign].upper() in _IN else -1
@@ -308,12 +310,15 @@ def _csv(content: bytes, result: dict) -> None:
 
 def _sign_column(rows: list[list[str]], columns: dict[str, int]) -> int | None:
     """Column that marks unsigned amounts as debit or credit (``S``/``H``), whatever its header says."""
-    if "amount" not in columns or any(re.search("[-\u2212]", row[columns["amount"]]) for row in rows):
+    if "amount" not in columns:
         return None
+    amount = columns["amount"]
     for column in range(min(map(len, rows), default=0)):
-        values = {row[column].upper() for row in rows if row[columns["amount"]]}
-        if values and values <= _IN | _OUT:
-            return column
+        marks = {(row[column].upper(), bool(re.search("[-\u2212]", row[amount]))) for row in rows if row[amount]}
+        if marks and all(mark in _IN | _OUT for mark, _ in marks):
+            # A minus on every debit and on no credit: the amounts carry their sign already.
+            signed = any(minus for _, minus in marks) and all((mark in _OUT) == minus for mark, minus in marks)
+            return None if signed else column
     return None
 
 

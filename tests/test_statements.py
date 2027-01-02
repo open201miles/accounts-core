@@ -157,6 +157,29 @@ def test_unusable_files_say_why(data, reason):
         read_statement(data)
 
 
+def test_balance_rows_are_no_income():
+    data = ("Buchungstag;Zahlungsempfänger;Vorgang;Umsatz;Soll/Haben\n01.12.2026;Example Rent;Miete;700,00;S\n"
+            "02.12.2026;Example Employer;Gehalt;2.000,00;H\n01.12.2026;;Anfangssaldo;10.000,00;H\n"
+            "02.12.2026;;Endsaldo;11.300,00;H\n")
+    result = read_statement(data.encode("cp1252"))
+    assert short(result) == [("2026-12-01", -700.0, "Example Rent"), ("2026-12-02", 2000.0, "Example Employer")]
+    assert [s["reason"] for s in result["skipped"]] == ["a balance, not a booking"] * 2
+
+
+@pytest.mark.parametrize("rows, expected", [
+    (("49,90;S", "-20,00;S", "5,00;H"), [-49.9, 20.0, 5.0]),  # one minus does not switch the marks off
+    (("-49,90;S", "-20,00;S", "5,00;H"), [-49.9, -20.0, 5.0]),  # signed already
+])
+def test_marks_next_to_signed_amounts(rows, expected):
+    data = "\n".join(("Datum;Name;Betrag;Art", *(f"01.12.2026;Example;{row}" for row in rows))).encode()
+    assert [b["amount"] for b in read_statement(data)["bookings"]] == expected
+
+
+def test_amount_left_empty_next_to_debit_and_credit():
+    data = b"Buchungstag;Sender;Name;Betrag;Soll;Haben\n01.12.2026;;Example Rent;;-700,00;\n02.12.2026;Example Employer;;;;2.000,00\n"
+    assert short(read_statement(data)) == [("2026-12-01", -700.0, "Example Rent"), ("2026-12-02", 2000.0, "Example Employer")]
+
+
 def test_unsigned_table_is_named():
     data = b"Datum;Name;Betrag\n01.12.2026;Example Rent;700,00\n"
     assert [s["where"] for s in read_statement(data)["skipped"]] == ["column Betrag"]

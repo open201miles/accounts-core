@@ -334,7 +334,7 @@ statement["skipped"]                                           # [{"where": "lin
 - **CAMT:** statements (053) and account reports (052), versions 02 to 08. Notifications (054) are refused, they repeat bookings. The sign is the effect on the account, for returned payments too.
 - **CSV:** the first row that names a booking day, an amount and the other party in German or English, with lines of any kind above it. Separate debit and credit columns or a column with `S`/`H` are understood. Dates with slashes are refused because day and month cannot be told apart. The balance is taken only from a running balance that adds up.
 - **Nothing is left out silently:** pending and unreadable entries are listed in `skipped`; show them to the user. A table without any negative amount is named there as well. A file that cannot be read raises a `ValueError` that says why.
-- A booking is recognised again by account, currency, day, amount and party; equal payments on one day are counted. **Limit:** if a bank spells a party differently in its CSV and its CAMT file, importing both counts it twice. A CSV that does not name its account gives `account` `""`; set it before merging.
+- A booking is recognised again by account, currency, day, amount and party; equal payments on one day are counted. **Limits:** if a bank spells a party differently in its CSV and its CAMT file, importing both counts it twice. Two real, equal payments of one day that are spread over two files count once. In a credit card bill that lists purchases as positive and refunds as negative amounts the signs are taken as they are. A CSV that does not name its account gives `account` `""`; set it before merging.
 
 ---
 
