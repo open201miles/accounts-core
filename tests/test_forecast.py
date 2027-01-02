@@ -460,6 +460,8 @@ def test_two_rare_contracts_of_one_party_are_projected(parts, due):
     ("2027-08-16", ((-60, "2025-12-22"), (-70.2, "2026-12-21"), (-60, "2027-03-15 2027-06-14"))),
     ("2026-12-26", ((-60, "2024-11-18 2025-11-17"), (-76.2, "2026-11-16"),
                     (-60, "2026-02-17"), (-82.2, "2026-08-17"))),  # both dearer, read as one changing bill
+    ("2027-05-12", ((-320, "2025-11-18 2026-05-18"), (-425.47, "2026-11-18"),
+                    (-320, "2025-06-23 2026-02-20"), (-85.21, "2026-01-14"))),  # single purchases do not outvote it
 ])
 def test_rare_contract_hidden_by_another_one_is_named(as_of, parts):
     found = find_recurring(contracts(*parts), as_of)

@@ -290,7 +290,8 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
     # several contracts. In a shop most bookings have no such counterpart.
     jumps = [s for s in found if s["months"] > 1 and not _steady(_cents(s["amount_min"]), _cents(s["amount_max"]), most=1.5)]
     covered -= {i for s in jumps for i in s["bookings"]}
-    # What a slower series holds by the amount alone is left over, too.
+    rare = [i for i in items if i[2] not in covered and (as_of - i[0]).days <= 2 * 381]
+    # What a slower series holds by the amount alone is left over, too. It can be a counterpart, but not outvote one.
     covered -= {
         i for s in found if s["months"] > 1 for d, _, i in items if i in s["bookings"] and d.isoformat() not in s["evidence"]
     }
@@ -302,7 +303,6 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
              or not _steady(c, _cents(s["amount"])))
     }
     near = [i for i in items if i[2] not in covered - apart and (as_of - i[0]).days <= 2 * 381]
-    rare = [i for i in near if i[2] not in covered]
     alike = {
         i
         for months, (low, high) in _CADENCES.items() if months > 1
