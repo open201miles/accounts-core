@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Forecast tests. All parties, amounts and accounts are invented."""
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -12,7 +12,7 @@ from accounts_core import (
     read_manual_entries,
     to_ics,
 )
-from accounts_core.forecast import MANUAL_END, MANUAL_START, is_banking_day
+from accounts_core.forecast import MANUAL_END, MANUAL_START, _month, _next_banking_day, is_banking_day
 
 AS_OF = "2026-12-31"
 
@@ -79,7 +79,8 @@ def test_projection_names_the_tight_days():
     assert len(days) == 59
     assert days["2027-01-04"]["balance"] == 500 - 40 - 700
     assert (result["below_zero"], result["below_overdraft"]) == ("2027-01-04", "2027-01-11")
-    assert days["2027-01-28"]["payments"] == [{"what": "Example Employer", "amount": 2000.0, "source": "medium"}]
+    (salary,) = days["2027-01-28"]["payments"]
+    assert (salary["what"], salary["amount"], salary["source"]) == ("Example Employer", 2000.0, "medium")
     assert result["lowest"]["date"] == "2027-01-27"
 
 
@@ -136,3 +137,115 @@ def test_ics_is_stable_and_escaped():
     assert text == to_ics("Giro", result)
     assert "DTSTART;VALUE=DATE:20270120" in text and "SUMMARY:Gift\\, " in text
     assert max(len(line.encode()) for line in text.split("\r\n")) <= 75
+
+
+def monthly(amount, party, first, count, day):
+    """``count`` monthly bookings due on ``day``, moved to the next banking day."""
+    year, month = first
+    dates = [_next_banking_day(_month(date(year, month, 1), n, day)) for n in range(count)]
+    return [b(d.isoformat(), amount, party) for d in dates]
+
+
+def paid(result, party):
+    return [d["date"] for d in result["days"] for p in d["payments"] if p["what"] == party]
+
+
+@pytest.mark.parametrize(("day", "expected"), [
+    (29, ["2027-03-01", "2027-03-30", "2027-04-29", "2027-05-31", "2027-06-29"]),
+    (30, ["2027-03-01", "2027-03-30", "2027-04-30", "2027-05-31", "2027-06-30"]),
+    (31, ["2027-03-01", "2027-03-31", "2027-04-30", "2027-05-31", "2027-06-30"]),
+])
+def test_due_day_survives_a_short_month(day, expected):
+    found = find_recurring(monthly(1500, "Example Employer", (2026, 8), 6, day), "2027-02-06")
+    assert paid(project_balance(0, "2027-02-06", "2027-06-30", found), "Example Employer") == expected
+
+
+def test_due_day_survives_a_short_month_every_quarter():
+    rows = [b(d, -90, "Example Water") for d in ("2026-04-30", "2026-07-31", "2026-11-02", "2027-02-01")]
+    found = find_recurring(rows, "2027-02-10")
+    assert by_party(found, "Example Water")["day"] == 31
+    assert paid(project_balance(0, "2027-02-10", "2027-11-30", found), "Example Water") == [
+        "2027-04-30", "2027-08-02", "2027-11-01"]
+
+
+def events(text):
+    """UID -> (day, summary) of a calendar export; fails on a UID used twice."""
+    found = {}
+    for block in text.split("BEGIN:VEVENT")[1:]:
+        lines = dict(line.split(":", 1) for line in block.strip().split("\r\n") if ":" in line)
+        assert lines["UID"] not in found
+        found[lines["UID"]] = (lines["DTSTART;VALUE=DATE"], lines["SUMMARY"])
+    return found
+
+
+def calendar_after(rows, *days, until="2027-06-30"):
+    """What a calendar shows after one import per day in ``days``."""
+    calendar = {}
+    for day in days:
+        calendar |= events(to_ics("Giro", project_balance(0, day, until, find_recurring(rows, day))))
+    return sorted(calendar.values())
+
+
+def test_ics_second_import_adds_and_overwrites_nothing():
+    two = monthly(-12.5, "Example Insurer", (2026, 7), 9, 7) + monthly(-60, "Example Insurer", (2026, 7), 9, 15)
+    assert calendar_after(two, "2027-01-05", "2027-01-08", "2027-01-18") == calendar_after(two, "2027-01-05")
+    # due on the 30th: booked on 1 March and on 30 March
+    late = monthly(1500, "Example Employer", (2026, 8), 9, 30)
+    assert calendar_after(late, "2027-02-06", "2027-03-02", "2027-04-01") == calendar_after(late, "2027-02-06")
+
+
+def test_ics_uid_survives_an_amount_change_and_a_repeated_debit():
+    rent = monthly(-700, "Example Rent", (2026, 5), 8, 1)
+    before = events(to_ics("Giro", project_balance(0, "2026-12-15", "2027-06-30", find_recurring(rent, "2026-12-15"))))
+    later = [*rent, b("2027-01-04", -720, "Example Rent"), b("2027-01-12", -720, "Example Rent")]
+    after = events(to_ics("Giro", project_balance(0, "2027-01-15", "2027-06-30", find_recurring(later, "2027-01-15"))))
+    assert len(after) == 5 and set(after) < set(before)
+
+
+def test_ics_tells_equal_manual_entries_apart():
+    row = {"date": "2027-01-20", "amount": -40, "what": "Gift", "months": 0}
+    result = project_balance(0, AS_OF, "2027-01-31", manual=[row, row | {"amount": -15}])
+    assert len(events(to_ics("Giro", result))) == 2
+
+
+def test_one_missing_booking_keeps_the_series():
+    rows = monthly(-700, "Example Rent", (2026, 1), 12, 1)
+    for missing in range(1, 11):
+        part = rows[:missing] + rows[missing + 1:]
+        rent = by_party(find_recurring(part, AS_OF), "Example Rent")
+        assert (rent["day"], rent["next"], rent["active"]) == (1, "2027-01-04", True)
+        assert (rent["irregular"], rent["confidence"], len(rent["evidence"])) == (1, "medium", 11)
+        assert everyday_per_day(part, [rent], AS_OF) == 0
+
+
+def test_repeated_debit_and_bonus_keep_the_series():
+    rent = monthly(-700, "Example Rent", (2026, 1), 12, 1)
+    rows = [*rent, b("2026-11-05", 700, "Example Rent"), b("2026-11-12", -700, "Example Rent")]
+    found = [s for s in find_recurring(rows, AS_OF) if s["amount"] < 0]
+    assert [(s["next"], s["amount"], s["irregular"]) for s in found] == [("2027-01-04", -700, 1)]
+    assert everyday_per_day(rows, found, AS_OF) == 0  # the repeated debit is no everyday spending
+    salary = [r | {"amount": 2000 + 13 * n} for n, r in enumerate(monthly(1, "Example Employer", (2026, 1), 12, 27))]
+    pay = by_party(find_recurring([*salary, b("2026-11-24", 900, "Example Employer")], AS_OF), "Example Employer")
+    assert (pay["amount"], pay["amount_min"], pay["irregular"], pay["active"]) == (2143, 2000, 1, True)
+
+
+def test_latest_run_counts_after_a_long_pause():
+    rows = monthly(-20, "Example Gym", (2024, 1), 14, 5) + monthly(-25, "Example Gym", (2026, 7), 6, 15)
+    gym = by_party(find_recurring(rows, AS_OF), "Example Gym")
+    assert (gym["day"], gym["amount"], gym["next"], len(gym["evidence"])) == (15, -25, "2027-01-15", 6)
+
+
+def test_irregular_shopping_is_no_series():
+    days = ("2026-01-05", "2026-02-20", "2026-03-02", "2026-04-28", "2026-06-11", "2026-09-01", "2026-10-02", "2026-11-03")
+    assert find_recurring([b(d, -20 - n, "Example Shop") for n, d in enumerate(days)], AS_OF) == []
+    weekly = [b((date(2026, 1, 5) + timedelta(7 * n)).isoformat(), -40, "Example Market") for n in range(50)]
+    assert find_recurring(weekly, AS_OF) == []
+
+
+def test_party_name_cannot_break_the_manual_block():
+    old = sheet_with("| 2027-01-20 | -40 | Gift | 0 |")
+    for marker in (MANUAL_START, MANUAL_END, "<!--", "<!<!----"):
+        found = find_recurring([r | {"party": f"Example {marker} Rent"} for r in RENT], AS_OF)
+        sheet = monthly_sheet(f"Giro {marker}", project_balance(0, AS_OF, "2027-01-31", found), found, previous=old)
+        assert read_manual_entries(sheet) == read_manual_entries(old)
+        assert sheet.count("<!--") == 2

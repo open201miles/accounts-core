@@ -28,7 +28,6 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from itertools import pairwise
 
 from .accounts import mask_ibans_in_text
 
@@ -109,28 +108,73 @@ def _due_day(days: list[date]) -> int:
     return max(range(1, 32), key=score)
 
 
-def _occurrences(anchor: date, months: int, from_end: int = 0) -> Iterable[date]:
-    """Endless booking days after ``anchor``; ``months`` 0 yields the anchor only."""
-    if not months:
-        yield _next_banking_day(anchor)
-        return
+def _occurrences(anchor: date, months: int, wanted: int, from_end: int = 0) -> Iterable[tuple[str, date]]:
+    """Endless ``(month due, booking day)`` from ``anchor``'s month on; ``months`` 0 yields one.
+
+    ``wanted`` is the agreed day of the month. It is cut in a short month only, never carried on from there.
+    """
     step = 0
     while True:
-        day = _month(anchor, step * months, anchor.day)
-        yield _nth_from_month_end(day, from_end) if from_end else _next_banking_day(day)
+        day = _month(anchor, step * months, wanted)
+        yield f"{day:%Y-%m}", _nth_from_month_end(day, from_end) if from_end else _next_banking_day(day)
+        if not months:
+            return
         step += 1
 
 
-def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -> dict | None:
-    """One series if all distances fit one cadence, else ``None``. Items are ``(day, cents, index)``."""
-    days = [i[0] for i in items]
-    amounts = [i[1] for i in items]
-    gaps = [(b - a).days for a, b in pairwise(days)]
-    months = next((m for m, (low, high) in _CADENCES.items() if gaps and all(low <= g <= high for g in gaps)), None)
-    steady = max(map(abs, amounts)) <= min(map(abs, amounts)) * 1.05
-    needed = 3 if same_amount or months == 1 or not steady else 2
-    if months is None or len(items) < needed:
+def _latest_run(items: list[tuple[date, int, int]], months: int) -> tuple[list[int], int] | None:
+    """Longest chain of bookings in step with ``months``: its positions, and missing plus additional bookings.
+
+    Up to two payments in a row may be missing. Everything after the start of
+    the chain that is not part of it counts as additional.
+    """
+    low, high = _CADENCES[months]
+    period = months * 30.44
+    best: list[tuple[int, float, int, int]] = []  # length, -cost, missing, position before
+    for i, (day, cents, _) in enumerate(items):
+        options = [(1, 0.0, 0, -1)]
+        for j in range(i - 1, -1, -1):
+            gap = (day - items[j][0]).days
+            if gap > high + 2 * period:
+                break
+            missing = max(round(gap / period) - 1, 0)
+            if low <= gap - missing * period <= high:
+                length, cost, before, _ = best[j]
+                jump = abs(cents - items[j][1]) / max(abs(cents), abs(items[j][1]))
+                off = abs(gap - (missing + 1) * period) + 10 * jump
+                options.append((length + 1, cost - off, before + missing, j))
+        best.append(max(options))
+    runs = []
+    for end, (length, cost, missing, _) in enumerate(best):
+        chain, at = [], end
+        while at >= 0:
+            chain.append(at)
+            at = best[at][3]
+        start = chain[-1]
+        odd = missing + len(items) - start - length
+        # a run behind unrelated older bookings needs more evidence than a history that fits as a whole
+        if odd * 4 <= length and ((odd + start) * 4 <= length or length >= (6 if months == 1 else 3)):
+            runs.append((length - odd, cost, chain[::-1], odd))
+    if not runs:
         return None
+    _, _, chain, odd = max(runs)
+    return chain, odd
+
+
+def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -> dict | None:
+    """One series if the bookings fit one cadence, else ``None``. Items are ``(day, cents, index)``."""
+    for months in _CADENCES:
+        run = _latest_run(items, months)
+        if not run:
+            continue
+        chain, odd = run
+        amounts = [items[i][1] for i in chain]
+        steady = max(map(abs, amounts)) <= min(map(abs, amounts)) * 1.05
+        if len(chain) >= (3 if same_amount or months == 1 or not steady else 2):
+            break
+    else:
+        return None
+    days = [items[i][0] for i in chain]
     ends = {_from_month_end(d) for d in days}
     from_end = ends.pop() if len(ends) == 1 and len(days) > 2 and len({d.day for d in days}) > 1 else 0
     if from_end > 3:
@@ -141,8 +185,8 @@ def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -
     anchor = min((_month(target, o, usual) for o in (-1, 0, 1)), key=lambda d: abs((d - target).days))
     if from_end:
         anchor = target.replace(day=1)
-    upcoming = next(iter(_occurrences(anchor, months, from_end)))
-    many = len(items) >= (6 if months == 1 else 3)
+    _, upcoming = next(iter(_occurrences(anchor, months, usual, from_end)))
+    many = len(chain) >= (6 if months == 1 else 3)
     return {
         "party": mask_ibans_in_text(party),
         "months": months,
@@ -151,9 +195,11 @@ def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -
         "amount_min": min(amounts) / 100,
         "amount_max": max(amounts) / 100,
         "next": upcoming.isoformat(),
-        "confidence": "high" if many and steady else "medium" if len(items) > 2 else "low",
+        "confidence": "high" if many and steady and not odd else "medium" if len(chain) > 2 else "low",
+        "irregular": odd,
         "evidence": [d.isoformat() for d in days],
-        "bookings": [i[2] for i in items],
+        # a debit repeated with a known amount belongs to the series, not to everyday spending
+        "bookings": [item[2] for i, item in enumerate(items) if i in chain or item[1] in amounts],
         "anchor": anchor.isoformat(),
     }
 
@@ -165,6 +211,8 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     regular (two contracts with one insurer, a payment service), groups of
     equal amounts are tried. ``active`` is false once a payment is overdue by
     more than ten days; such series are reported but never projected.
+    ``irregular`` counts missing and additional bookings: up to one in four is
+    accepted and lowers the confidence. ``id`` names the series across imports.
     """
     # ponytail: exact party names after case/space folding; add a mapping if banks start to vary them per booking
     as_of = _day(as_of)
@@ -182,22 +230,30 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     for key, items in groups.items():
         items.sort()
         whole = _series(items, names[key], same_amount=False)
-        if whole:
-            found.append(whole)
-            continue
+        taken = set(whole["bookings"]) if whole else set()
         by_amount: dict[int, list[tuple[date, int, int]]] = defaultdict(list)
         for item in items:
-            by_amount[item[1]].append(item)
-        found += [s for part in by_amount.values() if (s := _series(part, names[key], same_amount=True))]
-    for series in found:
-        series["active"] = _day(series["next"]) + timedelta(_GRACE_DAYS) >= as_of
+            if item[2] not in taken:
+                by_amount[item[1]].append(item)
+        parts = [s for part in by_amount.values() if (s := _series(part, names[key], same_amount=True))]
+        for series in [whole, *parts] if whole else parts:
+            series["active"] = _day(series["next"]) + timedelta(_GRACE_DAYS) >= as_of
+        # next to a series of the whole party an ended part is its own past, not a second contract
+        parts = [whole, *(s for s in parts if s["active"])] if whole else parts
+        for series in parts:
+            series["id"] = "|".join([mask_ibans_in_text(key[0]), "in" if key[1] else "out", str(series["months"])])
+            if len(parts) > 1:  # the amount tells contracts apart; alone it may change without a new id
+                series["id"] += f"|{_cents(series['amount'])}"
+        found += parts
     return sorted(found, key=lambda s: (s["next"], s["party"], s["amount"]))
 
 
 def everyday_per_day(bookings: Iterable[dict], series: Iterable[dict], as_of: date | str, days: int = 90) -> float:
     """Measured everyday spending per day (zero or negative): outflows of the last ``days`` days outside any series.
 
-    With a shorter history the average runs over the days that exist.
+    With a shorter history the average runs over the days that exist. ``series``
+    refers to positions in ``bookings``: pass the same list, in the same order,
+    that went into :func:`find_recurring`.
     """
     as_of = _day(as_of)
     taken = {index for s in series for index in s["bookings"]}
@@ -222,7 +278,8 @@ def project_balance(
     ``manual`` takes entries as returned by :func:`read_manual_entries`.
     ``overdraft`` is the positive credit line. ``below_zero`` and
     ``below_overdraft`` name the first day the evening balance falls below the
-    limit, or ``None``.
+    limit, or ``None``. The ``id`` of a payment stays the same when a later
+    import moves the payment to another day.
     """
     as_of, until = _day(as_of), _day(until)
     if until <= as_of:
@@ -232,15 +289,18 @@ def project_balance(
     planned = []
     for s in series:
         if s["active"]:
-            dates = _occurrences(_day(s["anchor"]), s["months"], max(-s["day"], 0))
-            planned.append((dates, _cents(s["amount"]), s["party"], s["confidence"]))
+            dates = _occurrences(_day(s["anchor"]), s["months"], max(s["day"], 1), max(-s["day"], 0))
+            planned.append((dates, _cents(s["amount"]), s["party"], s["confidence"], s["id"]))
     for m in manual:
-        dates = _occurrences(_day(m["date"]), m.get("months", 0))
-        planned.append((dates, _cents(m["amount"]), mask_ibans_in_text(m["what"]), "manual"))
+        first, months, what = _day(m["date"]), m.get("months", 0), mask_ibans_in_text(m["what"])
+        planned.append((_occurrences(first, months, first.day), _cents(m["amount"]), what, "manual",
+                        f"manual|{what}|{first}|{months}"))
+    seen: Counter[str] = Counter()
     payments: dict[date, list[dict]] = defaultdict(list)
-    for dates, cents, what, source in planned:
+    for dates, cents, what, source, name in planned:
         overdue_possible = source != "manual"
-        for day in dates:
+        seen[name] += 1
+        for due, day in dates:
             if day > until:
                 break
             if day <= as_of:
@@ -249,7 +309,8 @@ def project_balance(
                 day = _next_banking_day(as_of + timedelta(1))  # expected, not booked yet
                 if day > until:
                     break
-            payments[day].append({"what": what, "amount": cents / 100, "source": source})
+            payments[day].append({"what": what, "amount": cents / 100, "source": source,
+                                  "id": f"{name}|{seen[name]}|{due}"})
             overdue_possible = False
     current, per_day, limit = _cents(balance), _cents(everyday), -_cents(overdraft)
     days, day = [], as_of
@@ -308,7 +369,7 @@ _TEXT = {
         "note": "Everything after that day is an estimate.", "tight": "When does it get tight?",
         "zero": "below 0 from", "limit": "overdraft not enough from", "low": "lowest balance", "never": "not in this period",
         "regular": "Regular payments", "cols": "| Payment | Amount | Every | Next | Certainty | Seen |",
-        "every": {1: "month", 3: "3 months", 6: "6 months", 12: "year"}, "ended": "no longer seen",
+        "every": {1: "month", 3: "3 months", 6: "6 months", 12: "year"}, "ended": "no longer seen", "odd": "irregular",
         "sure": {"high": "high", "medium": "medium", "low": "low"},
         "manual": "Own entries", "hint": "This table survives the next import. First date, amount, payment, repeat in months (0 = once).",
         "head": "| Date | Amount | Payment | Months |", "daily": "Day by day", "day_cols": "| Day | Payments | Balance |",
@@ -318,7 +379,7 @@ _TEXT = {
         "note": "Alles nach diesem Tag ist eine Schätzung.", "tight": "Wann wird es eng?",
         "zero": "unter 0 ab", "limit": "Dispo reicht nicht ab", "low": "tiefster Stand", "never": "nicht im Zeitraum",
         "regular": "Regelmäßige Zahlungen", "cols": "| Zahlung | Betrag | Alle | Nächste | Sicherheit | Belege |",
-        "every": {1: "Monat", 3: "3 Monate", 6: "6 Monate", 12: "Jahr"}, "ended": "nicht mehr gesehen",
+        "every": {1: "Monat", 3: "3 Monate", 6: "6 Monate", 12: "Jahr"}, "ended": "nicht mehr gesehen", "odd": "unregelmäßig",
         "sure": {"high": "hoch", "medium": "mittel", "low": "niedrig"},
         "manual": "Eigene Einträge", "hint": "Diese Tabelle bleibt beim nächsten Import erhalten. Erstes Datum, Betrag, Zahlung, Wiederholung in Monaten (0 = einmal).",
         "head": "| Datum | Betrag | Zahlung | Monate |", "daily": "Tag für Tag", "day_cols": "| Tag | Zahlungen | Stand |",
@@ -327,7 +388,8 @@ _TEXT = {
 
 
 def _cell(text: str) -> str:
-    return " ".join(text.replace("|", "/").split())
+    # third parties write the booking text: it must not open a comment and pose as a marker of the manual block
+    return " ".join(text.replace("|", "/").replace("<!--", "<! --").split())
 
 
 def monthly_sheet(
@@ -353,7 +415,8 @@ def monthly_sheet(
     ]
     lines += [
         f"| {_cell(s['party'])} | {money(s['amount'])} | {t['every'][s['months']]} | "
-        f"{s['next'] if s['active'] else t['ended']} | {t['sure'][s['confidence']]} | {len(s['evidence'])} |"
+        f"{s['next'] if s['active'] else t['ended']} | {t['sure'][s['confidence']]} | "
+        f"{len(s['evidence'])}{', ' + str(s['irregular']) + ' ' + t['odd'] if s['irregular'] else ''} |"
         for s in series
     ]
     lines += ["", f"## {t['manual']}", "", t["hint"], "", MANUAL_START, block, MANUAL_END, "",
@@ -368,8 +431,9 @@ def monthly_sheet(
 def to_ics(account: str, projection: dict) -> str:
     """Expected payments as all-day events for an existing payment calendar.
 
-    The UID depends on account, payment and month, so a repeated import
-    updates an entry instead of adding a second one.
+    The UID depends on account, series and the month a payment is due, not on
+    the booking day or the amount, so a repeated import updates an entry instead
+    of adding a second one.
     """
     def text(value: str) -> str:
         value = " ".join(value.split())
@@ -390,12 +454,9 @@ def to_ics(account: str, projection: dict) -> str:
     account = mask_ibans_in_text(account) or ""
     stamp = projection["as_of"].replace("-", "")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//accounts-core//forecast//EN"]
-    seen: Counter[tuple[str, str]] = Counter()
     for day in projection["days"]:
         for payment in day["payments"]:
-            key = (payment["what"], day["date"][:7])
-            seen[key] += 1
-            uid = hashlib.sha256(f"{account}|{key[0]}|{key[1]}|{seen[key]}".encode()).hexdigest()[:24]
+            uid = hashlib.sha256(f"{account}|{payment['id']}".encode()).hexdigest()[:24]
             lines += ["BEGIN:VEVENT", f"UID:{uid}@accounts-core", f"DTSTAMP:{stamp}T000000Z",
                       f"DTSTART;VALUE=DATE:{day['date'].replace('-', '')}",
                       fold(f"SUMMARY:{text(payment['what'])} {payment['amount']:+.2f}"),

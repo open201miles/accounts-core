@@ -336,10 +336,13 @@ calendar = to_ics("Giro", result)                                              #
 ```
 
 - Findet monatliche, vierteljährliche, halbjährliche und jährliche Zahlungen mit üblichem Tag, Betrag, Belegen und Sicherheit. Eine monatliche Reihe braucht drei Buchungen; ab vierteljährlich genügen zwei ähnliche, gekennzeichnet als `low`.
+- Eine fehlende oder zusätzliche Buchung beendet die Reihe nicht: Bis zu eine von vier wird hingenommen, in `irregular` gezählt, im Blatt gezeigt und nie als `high` eingestuft. Nach einer längeren Pause zählt die jüngste Teilreihe, sobald sie sechs monatliche (sonst drei) Buchungen hat. Was unregelmäßiger ist, wird nicht vorausgerechnet; Ausgaben davon zählen zum Alltag.
+- Eine Fälligkeit am 29., 30. oder 31. rückt nur im kurzen Monat nach vorn.
 - Die Tage folgen dem TARGET-Bankkalender. Gehälter, die eine feste Zahl von Bankarbeitstagen vor Monatsende kommen, werden erkannt.
 - Alles nach dem Ausgangstag ist eine Schätzung. Bei wechselnden Beträgen zählt der letzte; `amount_min` und `amount_max` zeigen die Spanne.
 - Die markierte Tabelle im Blatt gehört dem Nutzer und bleibt beim nächsten Import erhalten. Eine unlesbare Zeile führt zu einem Fehler. Dort nichts eintragen, was schon automatisch gefunden wird, sonst zählt es doppelt.
 - Es wird nichts gespeichert oder gesendet. Das Blatt enthält Namen und Beträge, der Aufrufer entscheidet, wo es liegt.
+- Kalendereinträge behalten ihre UID, wenn sich Tag oder Betrag ändern; ein zweiter Import aktualisiert sie. Hat ein Empfänger mehrere Verträge, unterscheidet sie der Betrag; ein neuer Betrag ergibt dann einen neuen Eintrag.
 
 ---
 

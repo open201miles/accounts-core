@@ -335,10 +335,13 @@ calendar = to_ics("Giro", result)                                              #
 ```
 
 - Finds monthly, quarterly, half-yearly and yearly payments with usual day, amount, evidence and certainty. Three bookings are needed for a monthly series; two similar ones are enough from quarterly on, marked `low`.
+- A missing or additional booking does not end a series: up to one in four is accepted, counted in `irregular`, shown in the sheet and never marked `high`. After a longer pause the latest run counts once it has six monthly (otherwise three) bookings. Less regular payments are not projected; outflows among them count as everyday spending.
+- A payment due on the 29th, 30th or 31st moves forward in a short month only.
 - Days follow the TARGET banking calendar. Salaries paid a fixed number of banking days before the month ends are recognised.
 - Everything after the starting day is an estimate. Changing amounts are projected with the latest one; `amount_min` and `amount_max` show the range.
 - The marked table in the sheet belongs to the user and survives the next import. An unreadable row raises an error. Do not enter a payment there that is already found automatically, it would count twice.
 - Nothing is stored or sent. The sheet contains names and amounts, so the consumer decides where it is written.
+- Calendar entries keep their UID when day or amount change, so a second import updates them. If one party has several contracts, the amount tells them apart; a new amount then gives a new entry.
 
 ---
 
