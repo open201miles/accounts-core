@@ -289,10 +289,11 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
     # several contracts. In a shop most bookings have no such counterpart.
     jumps = [s for s in found if s["months"] > 1 and not _steady(_cents(s["amount_min"]), _cents(s["amount_max"]), most=1.5)]
     covered -= {i for s in jumps for i in s["bookings"]}
-    # a monthly series can start with a booking of another contract: it still is the counterpart of one left over
+    # Only a payment at the current price of a running series speaks for itself. Any other one a series holds, as an
+    # earlier price or by its amount alone, can still be the counterpart of one left over.
     apart = {
-        i for s in found if s["months"] == 1 for _, c, i in items
-        if i in s["bookings"] and not _steady(c, _cents(s["amount"]))
+        i for s in found for d, c, i in items if i in s["bookings"]
+        and (_overdue(s, as_of) > _GRACE_DAYS or d.isoformat() not in s["evidence"] or not _steady(c, _cents(s["amount"])))
     }
     near = [i for i in items if i[2] not in covered - apart and (as_of - i[0]).days <= 2 * 381]
     rare = [i for i in near if i[2] not in covered]
@@ -331,6 +332,8 @@ def _explains(series: dict, chain: dict[date, int], months: int, day: date, cent
             bill = _steady(*latest.values()) or not all(map(like, latest))
         else:  # an amount not seen before, though the series is long enough
             bill = any(not like(d) and (d - min(chain)).days > high for d in latest)
+            days = sorted(chain)  # two contracts taking turns are booked more often than the series is due
+            bill = bill and all((b - a).days >= _CADENCES[step][0] for a, b in zip(days, days[1:]))
         bill = bill and not series["irregular"]
         return bill and (cents < 0 or prices[0] != cents or min(latest.values()) >= _cents(series["amount"]))
     if not _steady(cents, _cents(series["amount"])) and len(prices) <= months // step:
