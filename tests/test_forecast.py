@@ -399,10 +399,13 @@ def test_repeated_payment_without_a_cadence_is_named_but_not_projected():
     assert "| Example Insurer |" not in sheet
 
 
-def test_two_quarterly_incomes_read_as_one_with_a_gap_are_marked():
-    rows = [b("2026-08-03", 450, "Example Payer"), b("2026-08-31", 1500, "Example Payer"),
-            b("2026-11-02", 450, "Example Payer"), b("2026-11-30", 1500, "Example Payer")]
-    assert project_balance(0, "2027-01-10", "2027-03-31", find_recurring(rows, "2027-01-10"))["check"] == ["Example Payer"]
+@pytest.mark.parametrize("as_of, rows", [
+    ("2027-01-10", (("2026-08-03", 450), ("2026-08-31", 1500), ("2026-11-02", 450), ("2026-11-30", 1500))),
+    ("2027-01-17", (("2026-08-28", 1400), ("2026-10-05", 1400), ("2026-11-30", 1400), ("2027-01-05", 1400))),
+])
+def test_two_quarterly_incomes_read_as_one_with_a_gap_are_marked(as_of, rows):
+    found = find_recurring([b(day, amount, "Example Payer") for day, amount in rows], as_of)
+    assert project_balance(0, as_of, "2027-03-31", found)["check"] == ["Example Payer"]
 
 
 def test_party_name_cannot_break_the_manual_block():

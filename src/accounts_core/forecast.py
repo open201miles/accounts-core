@@ -303,7 +303,7 @@ def _contracts(items: list[tuple[date, int, int]], party: str, as_of: date) -> l
         or len(recent) > sum(_day(d) > since for s in found for d in s["evidence"])  # a booking left over
         or (len(found) > 1 and not recent <= settled)  # whose new price is it?
         or any(s["irregular"] > 1 for s in found)
-        or (not outflow and any(s["irregular"] and s["amount_min"] != s["amount_max"] for s in found))
+        or (not outflow and any(s["irregular"] for s in found))  # two slower incomes look like one with gaps
         or (len({s["amount"] for s in found}) < len(found) and any(s["irregular"] for s in found))  # told apart by day only
     )
     for series in found:
