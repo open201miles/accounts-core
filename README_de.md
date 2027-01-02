@@ -59,6 +59,7 @@ Kopie hält (Welle 1 des Konten-Domänenschnitts). Gleiches Welle-1-Muster wie
 - **Strikte Allowlist-Transitprojektion:** Exportiert exakt 5 bereinigte Felder (`name`, `account_type`, `balance`, `balance_date`, `iban_masked`) und schließt Datenlecks konstruktionsbedingt aus.
 - **Garantierte IBAN-Maskierung:** Bank-Stammdaten (Kontonummer, BIC, Bankname, Kontoinhaber) verlassen niemals die Modulgrenze; IBANs werden auf die letzten 4 Zeichen maskiert.
 - **100% Local-First & Zero Egress:** Keine Netzwerkaufrufe, keine Sockets, keine Telemetrie. Reine Ausführung über die Python-Standardbibliothek im Benutzermodus (`RunAsInvoker`).
+- **Kontovorschau:** Leitet aus importierten Buchungen wiederkehrende Zahlungen ab, rechnet den Kontostand Tag für Tag voraus und schreibt ein Monatsblatt, dessen eigene Einträge den nächsten Import überstehen.
 - **Unveränderliche Quell-Isolation:** Quell-Datenbanken werden beim Publizieren explizit mit `mode=ro` geöffnet; Quelle, Projektion und Checkpoint müssen 3 disjunkte Pfade sein.
 
 ---
@@ -318,6 +319,30 @@ projection = store.transit_projection()
 
 ---
 
+### Kontovorschau
+
+```python
+from accounts_core import (everyday_per_day, find_recurring, monthly_sheet,
+                           project_balance, read_manual_entries, to_ics)
+
+bookings = [{"date": "2026-12-01", "amount": -700.0, "party": "Example Rent"}]  # bereits importiert, mehrere Monate
+series = find_recurring(bookings, "2026-12-31")
+manual = read_manual_entries(old_sheet)                                        # None beim ersten Blatt
+result = project_balance(1200.0, "2026-12-31", "2027-03-31", series, manual,
+                         everyday=everyday_per_day(bookings, series, "2026-12-31"), overdraft=500)
+result["below_zero"], result["below_overdraft"], result["lowest"]
+new_sheet = monthly_sheet("Giro", result, series, previous=old_sheet, lang="de")
+calendar = to_ics("Giro", result)                                              # für einen vorhandenen Zahlungskalender
+```
+
+- Findet monatliche, vierteljährliche, halbjährliche und jährliche Zahlungen mit üblichem Tag, Betrag, Belegen und Sicherheit. Eine monatliche Reihe braucht drei Buchungen; ab vierteljährlich genügen zwei ähnliche, gekennzeichnet als `low`.
+- Die Tage folgen dem TARGET-Bankkalender. Gehälter, die eine feste Zahl von Bankarbeitstagen vor Monatsende kommen, werden erkannt.
+- Alles nach dem Ausgangstag ist eine Schätzung. Bei wechselnden Beträgen zählt der letzte; `amount_min` und `amount_max` zeigen die Spanne.
+- Die markierte Tabelle im Blatt gehört dem Nutzer und bleibt beim nächsten Import erhalten. Eine unlesbare Zeile führt zu einem Fehler. Dort nichts eintragen, was schon automatisch gefunden wird, sonst zählt es doppelt.
+- Es wird nichts gespeichert oder gesendet. Das Blatt enthält Namen und Beträge, der Aufrufer entscheidet, wo es liegt.
+
+---
+
 <a id="sec-11"></a><a id="camt-salden-verarbeitung"></a>
 ## CAMT-Saldenverarbeitung
 
@@ -409,9 +434,11 @@ accounts-core/
 │   └── accounts_core/
 │       ├── __init__.py            # Öffentliche Modul-Exporte und Paketversion
 │       ├── accounts.py            # AccountStore, Transit-Projektion, CAMT-Verarbeitung
+│       ├── forecast.py            # Wiederkehrende Zahlungen, Kontostand Tag für Tag, Monatsblatt, Kalenderexport
 │       └── transit_publisher.py   # Atomarer, nur-lesbarer Transit-Snapshot-Publisher
 ├── tests/
 │   ├── test_accounts.py           # Domänentests gegen das exakte BACH-Schema
+│   ├── test_forecast.py           # Vorschau-Tests mit erfundenen Daten
 │   ├── test_metadata.py           # Vertragstests für Navigation, Personas, Matrix, SLAs, SBOM
 │   └── test_transit_publisher.py  # Snapshot- und Checkpoint-Verifikation
 ├── .github/

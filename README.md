@@ -59,6 +59,7 @@ pattern as [assistant-core](https://github.com/ellmos-ai/assistant-core).
 - **Strict Allowlist Transit Projection:** Projects exactly 5 sanitized fields (`name`, `account_type`, `balance`, `balance_date`, `iban_masked`), eliminating data leakage risks by construction.
 - **Guaranteed IBAN Masking:** Bank identifiers (account number, BIC, bank name, holder name) never leave the core boundary; IBAN strings are masked to the last 4 characters.
 - **100% Local-First & Zero Egress:** Zero external network calls, zero sockets, zero telemetry. Pure standard library execution in user space (`RunAsInvoker`).
+- **Account Forecast:** Derives recurring payments from imported bookings, projects the balance day by day and writes a monthly sheet whose hand-written entries survive the next import.
 - **Immutable Source Isolation:** Source database is opened with explicit `mode=ro` during publishing; source, projection, and checkpoint paths must remain strictly distinct.
 
 ---
@@ -317,6 +318,30 @@ projection = store.transit_projection()
 
 ---
 
+### Account forecast
+
+```python
+from accounts_core import (everyday_per_day, find_recurring, monthly_sheet,
+                           project_balance, read_manual_entries, to_ics)
+
+bookings = [{"date": "2026-12-01", "amount": -700.0, "party": "Example Rent"}]  # already imported, several months
+series = find_recurring(bookings, "2026-12-31")
+manual = read_manual_entries(old_sheet)                                        # None for the first sheet
+result = project_balance(1200.0, "2026-12-31", "2027-03-31", series, manual,
+                         everyday=everyday_per_day(bookings, series, "2026-12-31"), overdraft=500)
+result["below_zero"], result["below_overdraft"], result["lowest"]
+new_sheet = monthly_sheet("Giro", result, series, previous=old_sheet, lang="en")
+calendar = to_ics("Giro", result)                                              # for an existing payment calendar
+```
+
+- Finds monthly, quarterly, half-yearly and yearly payments with usual day, amount, evidence and certainty. Three bookings are needed for a monthly series; two similar ones are enough from quarterly on, marked `low`.
+- Days follow the TARGET banking calendar. Salaries paid a fixed number of banking days before the month ends are recognised.
+- Everything after the starting day is an estimate. Changing amounts are projected with the latest one; `amount_min` and `amount_max` show the range.
+- The marked table in the sheet belongs to the user and survives the next import. An unreadable row raises an error. Do not enter a payment there that is already found automatically, it would count twice.
+- Nothing is stored or sent. The sheet contains names and amounts, so the consumer decides where it is written.
+
+---
+
 <a id="sec-11"></a><a id="camt-balance-ingestion"></a>
 ## CAMT Balance Ingestion
 
@@ -408,9 +433,11 @@ accounts-core/
 │   └── accounts_core/
 │       ├── __init__.py            # Public module exports and package version
 │       ├── accounts.py            # AccountStore, transit projection, CAMT balance persistence
+│       ├── forecast.py            # Recurring payments, balance day by day, monthly sheet, calendar export
 │       └── transit_publisher.py   # Atomic read-only transit snapshot publisher
 ├── tests/
 │   ├── test_accounts.py           # Domain tests against exact BACH bank_accounts schema
+│   ├── test_forecast.py           # Forecast tests with invented data
 │   ├── test_metadata.py           # Contract tests for navigation, personas, matrix, SLAs, SBOM
 │   └── test_transit_publisher.py  # Publisher snapshot and checkpoint verification
 ├── .github/

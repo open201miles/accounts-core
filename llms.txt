@@ -14,6 +14,7 @@
 - `README.md`: English contract, API usage, visual architecture, 18-point quick navigation, invariants, and privacy allowlist.
 - `README_de.md`: German contract, API usage, visual architecture, 18-Punkte-Schnellnavigation, invariants, and privacy allowlist.
 - `src/accounts_core/accounts.py`: AccountStore, transit projection, and CAMT balance persistence.
+- `src/accounts_core/forecast.py`: Recurring payments, day-by-day balance projection, monthly sheet with a user-owned block, and calendar export. Takes already imported bookings; stores and sends nothing.
 - `src/accounts_core/__init__.py`: Public API exports and module version.
 - `tests/test_accounts.py`: Behavioural tests against the exact BACH bank_accounts DDL.
 - `tests/test_metadata.py`: Automated metadata, security policy, CI integrity, and documentation parity contract tests.
