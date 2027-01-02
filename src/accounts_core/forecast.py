@@ -29,6 +29,7 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
+from itertools import pairwise
 
 from .accounts import mask_ibans_in_text
 
@@ -333,7 +334,7 @@ def _explains(series: dict, chain: dict[date, int], months: int, day: date, cent
         else:  # an amount not seen before, though the series is long enough
             bill = any(not like(d) and (d - min(chain)).days > high for d in latest)
             days = sorted(chain)  # two contracts taking turns are booked more often than the series is due
-            bill = bill and all((b - a).days >= _CADENCES[step][0] for a, b in zip(days, days[1:]))
+            bill = bill and all((b - a).days >= _CADENCES[step][0] for a, b in pairwise(days))
         bill = bill and not series["irregular"]
         return bill and (cents < 0 or prices[0] != cents or min(latest.values()) >= _cents(series["amount"]))
     if not _steady(cents, _cents(series["amount"])) and len(prices) <= months // step:
