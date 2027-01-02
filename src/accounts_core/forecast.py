@@ -259,7 +259,8 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
     """Whether a payment that would be a contract on its own is due again in no series of ``found``.
 
     Such a payment repeats the amount and the due day of one a quarter, half a year or a year before. The series
-    that holds both explains it, unless they look like a contract of their own in there, see ``_explains``.
+    that holds both explains it, unless they look like a contract of their own in there, see ``_explains``. What no
+    series explains counts up to half dearer too.
     """
     booked = Counter((day, cents) for day, cents, _ in items)
     chains = [
@@ -283,11 +284,24 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
                 return True
             if any(booked[d, c] > sum(chain.get(d) == c for _, chain in chains) for d, c in earlier):
                 return True  # one of them is left over
-    return False
+    # Booked twice like a contract whose price has changed, left over or in a series whose amount jumps: that may be
+    # several contracts. In a shop most bookings have no such counterpart.
+    jumps = [s for s in found if s["months"] > 1 and not _steady(_cents(s["amount_min"]), _cents(s["amount_max"]), most=1.5)]
+    covered -= {i for s in jumps for i in s["bookings"]}
+    rare = [i for i in items if i[2] not in covered and (as_of - i[0]).days <= 2 * 381]
+    alike = {
+        i
+        for months, (low, high) in _CADENCES.items() if months > 1
+        for old in rare for new in rare
+        if low <= (new[0] - old[0]).days <= high and (as_of - new[0]).days <= high
+        and _steady(old[1], new[1], most=1.5) and _same_due_day(old[0], new[0])
+        for i in (old, new)
+    }
+    return 2 * len(alike) >= max(len(rare), 1)
 
 
-def _steady(*cents: int) -> bool:
-    return max(map(abs, cents)) <= min(map(abs, cents)) * 1.05
+def _steady(*cents: int, most: float = 1.05) -> bool:
+    return max(map(abs, cents)) <= min(map(abs, cents)) * most
 
 
 def _same_due_day(one: date, other: date) -> bool:
@@ -306,7 +320,11 @@ def _explains(series: dict, chain: dict[date, int], months: int, day: date, cent
     prices = [chain[d] for d in sorted(chain) if like(day)[-1] <= d <= day]
     if sorted(prices) not in (prices, prices[::-1]):  # up and down again: contracts taking turns, or a changing bill
         latest = {d: chain[d] for d in chain if d > max(chain) - timedelta(low)}
-        bill = step == 1 and not series["irregular"] and (_steady(*latest.values()) or not all(map(like, latest)))
+        if step == 1:
+            bill = _steady(*latest.values()) or not all(map(like, latest))
+        else:  # an amount not seen before, though the series is long enough
+            bill = any(not like(d) and (d - min(chain)).days > high for d in latest)
+        bill = bill and not series["irregular"]
         return bill and (cents < 0 or prices[0] != cents or min(latest.values()) >= _cents(series["amount"]))
     if not _steady(cents, _cents(series["amount"])) and len(prices) <= months // step:
         return False  # an earlier price and a gap
