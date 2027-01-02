@@ -104,7 +104,8 @@ def _due_date(day: date, due: int) -> date | None:
     """The due date a booking on ``day`` belongs to if ``due`` is the agreed day of the month (-1 = last banking day)."""
     if due < 0:
         return day if _from_month_end(day) == -due else None
-    return next((d for o in (-1, 0) if _next_banking_day(d := _month(day, o, due)) == day), None)
+    booked = _next_banking_day(day)  # some banks book on weekends too
+    return next((d for o in (-1, 0) if _next_banking_day(d := _month(booked, o, due)) == booked), None)
 
 
 def _due_day(days: list[date], choice: Iterable[int] = range(1, 32)) -> int:
@@ -288,14 +289,20 @@ def _hidden(items: list[tuple[date, int, int]], found: list[dict], as_of: date) 
     # several contracts. In a shop most bookings have no such counterpart.
     jumps = [s for s in found if s["months"] > 1 and not _steady(_cents(s["amount_min"]), _cents(s["amount_max"]), most=1.5)]
     covered -= {i for s in jumps for i in s["bookings"]}
-    rare = [i for i in items if i[2] not in covered and (as_of - i[0]).days <= 2 * 381]
+    # a monthly series can start with a booking of another contract: it still is the counterpart of one left over
+    apart = {
+        i for s in found if s["months"] == 1 for _, c, i in items
+        if i in s["bookings"] and not _steady(c, _cents(s["amount"]))
+    }
+    near = [i for i in items if i[2] not in covered - apart and (as_of - i[0]).days <= 2 * 381]
+    rare = [i for i in near if i[2] not in covered]
     alike = {
         i
         for months, (low, high) in _CADENCES.items() if months > 1
-        for old in rare for new in rare
+        for old in near for new in near
         if low <= (new[0] - old[0]).days <= high and (as_of - new[0]).days <= high
         and _steady(old[1], new[1], most=1.5) and _same_due_day(old[0], new[0])
-        for i in (old, new)
+        for i in (old, new) if i[2] not in covered
     }
     return 2 * len(alike) >= max(len(rare), 1)
 

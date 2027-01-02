@@ -445,6 +445,23 @@ def test_rare_contract_hidden_by_another_one_is_named(as_of, parts):
     assert project_balance(0, as_of, "2028-12-31", found)["check"] == ["Example Insurer"]
 
 
+@pytest.mark.parametrize("start, count, price, due, check", [
+    ((2025, 2), 23, -660, -75, ["Example Insurer"]),
+    ((2026, 2), 11, -660, -75, ["Example Insurer"]),
+    ((2025, 2), 23, -600, -675, []),
+])
+def test_monthly_contract_right_after_a_yearly_payment_does_not_hide_it(start, count, price, due, check):
+    rows = contracts((-600, "2025-01-02"), (price, "2026-01-02")) + monthly(-25, "Example Insurer", start, count, 1)
+    result = project_balance(0, "2026-12-20", "2027-03-31", find_recurring(rows, "2026-12-20"))
+    assert sum(p["amount"] for d in result["days"] for p in d["payments"]) == due
+    assert result["check"] == check
+
+
+def test_bookings_on_a_weekend_have_a_due_day():
+    found = find_recurring(contracts((-50, "2025-02-08"), (-60, "2026-02-08")), "2026-12-20")
+    assert [(s["months"], s["check"]) for s in found] == [(0, True)]
+
+
 @pytest.mark.parametrize("parts", [
     ((-60, "2025-02-10 2026-02-10"),),
     ((-60, "2024-02-12 2025-02-10"), (-63, "2026-02-10")),
