@@ -244,19 +244,43 @@ def test_new_second_contract_with_a_similar_amount_is_not_lost():
         assert everyday_per_day(rows, [insurer], AS_OF) == pytest.approx(-55 * count / 90, abs=0.005)
 
 
-@pytest.mark.parametrize("start", [(2026, 10), (2026, 11), (2026, 12)])
-def test_second_contract_is_kept_on_every_day_of_the_month(start):
-    # on 4 January the new contract is booked and the known one is still due
-    old = monthly(-60, "Example Insurer", (2025, 1), 27, 5)
-    new = monthly(-55, "Example Insurer", start, 6, 1)
-    for missing in (None, old[22]):
-        rows = [r for r in old if r is not missing] + new
-        for day in range(1, 32):
-            as_of = f"2027-01-{day:02d}"
-            known = old + new if sum(r["date"] <= as_of for r in new) > 2 else old
-            due = sum(r["amount"] for r in known if as_of < r["date"] <= "2027-03-31")
-            found = find_recurring(rows, as_of)
-            assert project_balance(0, as_of, "2027-03-31", found)["days"][-1]["balance"] == due, as_of
+CLOSED = {"2025-01-01", "2025-04-18", "2025-04-21", "2025-05-01", "2025-12-25", "2025-12-26",
+          "2026-01-01", "2026-04-03", "2026-04-06", "2026-05-01", "2026-12-25", "2027-01-01", "2027-03-26", "2027-03-29"}
+
+
+def expected_bookings(amount, count, day):
+    """Bookings from ``count`` months before January 2027 to March 2027, worked out without the module."""
+    rows = []
+    for month in range(24 - count, 27):
+        year, month = 2025 + month // 12, month % 12 + 1
+        last = (date(year + month // 12, month % 12 + 1, 1) - timedelta(1)).day
+        booked = date(year, month, min(day, last))
+        while booked.weekday() > 4 or booked.isoformat() in CLOSED:
+            booked += timedelta(1)
+        rows.append(b(booked.isoformat(), amount, "Example Insurer"))
+    return rows
+
+
+@pytest.mark.parametrize(("amounts", "days", "counts", "missing"), [
+    ((-60, -55), (5, 1), (24, 3), None),  # on 4 January the new contract is booked, the known one is still due
+    ((-60, -55), (5, 1), (24, 1), None),
+    ((-60, -55), (5, 1), (24, 3), 22),
+    ((-60, -61), (1, 2), (24, 12), None),
+    ((-60, -90), (28, 3), (4, 2), None),
+    ((-60, -60), (5, 1), (24, 1), None),  # two contracts with the same amount
+    ((-60, -60), (5, 20), (24, 24), None),
+    ((-60, -60), (10, 10), (12, 2), 8),
+])
+def test_two_contracts_match_an_independent_expectation_on_every_day(amounts, days, counts, missing):
+    known, new = (expected_bookings(*c) for c in zip(amounts, counts, days, strict=True))
+    if missing:
+        del known[missing]
+    for day in range(1, 32):
+        as_of = f"2027-01-{day:02d}"
+        contracts = [c for c in (known, new) if sum(r["date"] <= as_of for r in c) > 2]
+        due = sorted(r["amount"] for c in contracts for r in c if as_of < r["date"] <= "2027-03-31")
+        result = project_balance(0, as_of, "2027-03-31", find_recurring(known + new, as_of))
+        assert sorted(p["amount"] for d in result["days"] for p in d["payments"]) == due, as_of
 
 
 def test_new_amount_of_one_contract_is_no_second_contract():

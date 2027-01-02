@@ -29,6 +29,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from functools import cache
 
 from .accounts import mask_ibans_in_text
 
@@ -49,6 +50,7 @@ def _cents(value: float | int | str | Decimal) -> int:
     return int((Decimal(str(value)) * 100).quantize(Decimal(1), ROUND_HALF_UP))
 
 
+@cache
 def _easter(year: int) -> date:
     a, b, c = year % 19, year // 100, year % 100
     d, e = divmod(b, 4)
@@ -98,13 +100,17 @@ def _nth_from_month_end(day: date, n: int) -> date:
     return day
 
 
+def _fits(day: date, due: int) -> bool:
+    """Whether a payment due on day ``due`` of a month is booked on ``day``."""
+    return any(_next_banking_day(_month(day, o, due)) == day for o in (-1, 0))
+
+
 def _due_day(days: list[date]) -> int:
     """Day of the month that explains most bookings when weekends and bank holidays delay them."""
     booked = Counter(d.day for d in days)
 
     def score(due: int) -> tuple[int, int, int]:
-        hits = sum(any(_next_banking_day(_month(d, o, due)) == d for o in (-1, 0)) for d in days)
-        return hits, booked[due], -due
+        return sum(_fits(d, due) for d in days), booked[due], -due
 
     return max(range(1, 32), key=score)
 
@@ -215,6 +221,30 @@ def _series(items: list[tuple[date, int, int]], party: str, same_amount: bool) -
     }
 
 
+def _same_amount(items: list[tuple[date, int, int]], party: str) -> list[dict]:
+    """Series among bookings of one amount: one, or two contracts with different or equal due days."""
+    one = _series(items, party, same_amount=True)
+    if one and not one["irregular"]:
+        return [one]
+    due = _due_day([i[0] for i in items])
+    first: dict[date, tuple[date, int, int]] = {}
+    rest = []
+    for item in items:
+        if item[0] not in first and _fits(item[0], due):
+            first[item[0]] = item
+        else:
+            rest.append(item)
+    known, second = (_series(part, party, same_amount=True) for part in (list(first.values()), rest))
+    if known and second:
+        return [known, second]
+    if one and known and known["irregular"] < one["irregular"]:
+        # the additional bookings are no contract yet, but they must not move the dates of the known one
+        one |= {key: known[key] for key in ("day", "next", "anchor", "evidence")}
+    if not one and len(rest) < len(first):  # otherwise the due day is a coincidence, as with weekly shopping
+        one = known
+    return [one] if one else []
+
+
 def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
     """Monthly, quarterly, half-yearly and yearly payments in ``bookings`` up to ``as_of``.
 
@@ -243,9 +273,11 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
         by_amount: dict[int, list[tuple[date, int, int]]] = defaultdict(list)
         for item in items:
             by_amount[item[1]].append(item)
-        parts = [s for part in by_amount.values() if (s := _series(part, names[key], same_amount=True))]
+        parts = [s for part in by_amount.values() for s in _same_amount(part, names[key])]
         whole = _series(items, names[key], same_amount=False)
-        if whole and whole["irregular"] and sum(len(s["evidence"]) for s in parts) > len(whole["evidence"]):
+        if whole and whole["irregular"] and parts and (
+            len(by_amount) == 1 or sum(len(s["evidence"]) for s in parts) > len(whole["evidence"])
+        ):
             whole = None  # equal amounts explain more bookings than one series with exceptions
         if whole:
             parts = [s for s in parts if not set(s["bookings"]) & set(whole["bookings"])]
