@@ -341,7 +341,7 @@ calendar = to_ics("Giro", result)                                              #
 - Everything after the starting day is an estimate. Changing amounts are projected with the latest one; `amount_min` and `amount_max` show the range.
 - The marked table in the sheet belongs to the user and survives the next import. An unreadable row raises an error. Do not enter a payment there that is already found automatically, it would count twice.
 - Nothing is stored or sent. The sheet contains names and amounts, so the consumer decides where it is written.
-- Calendar entries keep their UID when day or amount change, so a second import updates them. If one party has several contracts, the amount tells them apart; a new amount then gives a new entry.
+- Calendar entries keep their UID when day or amount change, so a second import updates them. If one party has several contracts, the amount tells them apart: a second contract leaves the entries of the first unchanged, but a new amount can then give new entries while the old ones stay in the calendar until they are deleted there.
 
 ---
 

@@ -229,6 +229,32 @@ def test_repeated_debit_and_bonus_keep_the_series():
     assert (pay["amount"], pay["amount_min"], pay["irregular"], pay["active"]) == (2143, 2000, 1, True)
 
 
+def test_new_second_contract_with_a_similar_amount_is_not_lost():
+    old = monthly(-60, "Example Insurer", (2025, 1), 24, 1)
+    rows = old + monthly(-55, "Example Insurer", (2026, 10), 3, 2)
+    found = find_recurring(rows, AS_OF)
+    assert sorted((s["amount"], len(s["evidence"])) for s in found) == [(-60, 24), (-55, 3)]
+    assert project_balance(0, AS_OF, "2027-03-31", found)["days"][-1]["balance"] == -3 * (60 + 55)
+    assert everyday_per_day(rows, found, AS_OF) == 0
+    # too new to be a series: the known contract keeps its amount, the rest is everyday spending
+    for count in (1, 2):
+        rows = old + monthly(-55, "Example Insurer", (2026, 13 - count), count, 2)
+        insurer = by_party(find_recurring(rows, AS_OF), "Example Insurer")
+        assert (insurer["amount"], insurer["amount_max"]) == (-60, -60)
+        assert everyday_per_day(rows, [insurer], AS_OF) == pytest.approx(-55 * count / 90, abs=0.005)
+
+
+def test_ics_uid_of_a_contract_survives_a_second_contract():
+    first = monthly(-60, "Example Insurer", (2025, 1), 30, 1)
+    both = first + monthly(-55, "Example Insurer", (2026, 10), 9, 2)
+    # not seen yet, too new for a series, next to the first one, as a contract of its own
+    days = ("2026-09-15", "2026-11-15", "2027-01-15", "2027-06-15")
+    calendar = calendar_after(both, *days, until="2027-12-31")
+    assert [e for e in calendar if e[1].endswith("-60.00")] == calendar_after(first, *days, until="2027-12-31")
+    assert not any(s["irregular"] for s in find_recurring(both, days[-1]))
+    assert len(calendar) == len(set(calendar))
+
+
 def test_latest_run_counts_after_a_long_pause():
     rows = monthly(-20, "Example Gym", (2024, 1), 14, 5) + monthly(-25, "Example Gym", (2026, 7), 6, 15)
     gym = by_party(find_recurring(rows, AS_OF), "Example Gym")

@@ -130,34 +130,35 @@ def _latest_run(items: list[tuple[date, int, int]], months: int) -> tuple[list[i
     """
     low, high = _CADENCES[months]
     period = months * 30.44
-    best: list[tuple[int, float, int, int]] = []  # length, -cost, missing, position before
+    # A chain changes the amount only if it has to: a second contract a day later must not take over the first.
+    best: list[tuple[int, int, float, int, int]] = []  # length, -changes of amount, -cost, missing, position before
     for i, (day, cents, _) in enumerate(items):
-        options = [(1, 0.0, 0, -1)]
+        options = [(1, 0, 0.0, 0, -1)]
         for j in range(i - 1, -1, -1):
             gap = (day - items[j][0]).days
             if gap > high + 2 * period:
                 break
             missing = max(round(gap / period) - 1, 0)
             if low <= gap - missing * period <= high:
-                length, cost, before, _ = best[j]
+                length, changes, cost, before, _ = best[j]
                 jump = abs(cents - items[j][1]) / max(abs(cents), abs(items[j][1]))
                 off = abs(gap - (missing + 1) * period) + 10 * jump
-                options.append((length + 1, cost - off, before + missing, j))
+                options.append((length + 1, changes - (cents != items[j][1]), cost - off, before + missing, j))
         best.append(max(options))
     runs = []
-    for end, (length, cost, missing, _) in enumerate(best):
+    for end, (length, changes, cost, missing, _) in enumerate(best):
         chain, at = [], end
         while at >= 0:
             chain.append(at)
-            at = best[at][3]
+            at = best[at][4]
         start = chain[-1]
         odd = missing + len(items) - start - length
         # a run behind unrelated older bookings needs more evidence than a history that fits as a whole
         if odd * 4 <= length and ((odd + start) * 4 <= length or length >= (6 if months == 1 else 3)):
-            runs.append((length - odd, cost, chain[::-1], odd))
+            runs.append((length - odd, changes, cost, chain[::-1], odd))
     if not runs:
         return None
-    _, _, chain, odd = max(runs)
+    *_, chain, odd = max(runs)
     return chain, odd
 
 
@@ -240,10 +241,12 @@ def find_recurring(bookings: Iterable[dict], as_of: date | str) -> list[dict]:
             series["active"] = _day(series["next"]) + timedelta(_GRACE_DAYS) >= as_of
         # next to a series of the whole party an ended part is its own past, not a second contract
         parts = [whole, *(s for s in parts if s["active"])] if whole else parts
-        for series in parts:
-            series["id"] = "|".join([mask_ibans_in_text(key[0]), "in" if key[1] else "out", str(series["months"])])
-            if len(parts) > 1:  # the amount tells contracts apart; alone it may change without a new id
-                series["id"] += f"|{_cents(series['amount'])}"
+        ids: set[str] = set()
+        for series in sorted(parts, key=lambda s: (s["evidence"][0], s["amount"])):
+            name = "|".join([mask_ibans_in_text(key[0]), "in" if key[1] else "out", str(series["months"])])
+            # the amount is part of the id of a later contract only: the first one keeps its id when another one joins
+            series["id"] = f"{name}|{_cents(series['amount'])}" if name in ids else name
+            ids.add(name)
         found += parts
     return sorted(found, key=lambda s: (s["next"], s["party"], s["amount"]))
 

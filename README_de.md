@@ -342,7 +342,7 @@ calendar = to_ics("Giro", result)                                              #
 - Alles nach dem Ausgangstag ist eine Schätzung. Bei wechselnden Beträgen zählt der letzte; `amount_min` und `amount_max` zeigen die Spanne.
 - Die markierte Tabelle im Blatt gehört dem Nutzer und bleibt beim nächsten Import erhalten. Eine unlesbare Zeile führt zu einem Fehler. Dort nichts eintragen, was schon automatisch gefunden wird, sonst zählt es doppelt.
 - Es wird nichts gespeichert oder gesendet. Das Blatt enthält Namen und Beträge, der Aufrufer entscheidet, wo es liegt.
-- Kalendereinträge behalten ihre UID, wenn sich Tag oder Betrag ändern; ein zweiter Import aktualisiert sie. Hat ein Empfänger mehrere Verträge, unterscheidet sie der Betrag; ein neuer Betrag ergibt dann einen neuen Eintrag.
+- Kalendereinträge behalten ihre UID, wenn sich Tag oder Betrag ändern; ein zweiter Import aktualisiert sie. Hat ein Empfänger mehrere Verträge, unterscheidet sie der Betrag: Ein zweiter Vertrag lässt die Einträge des ersten unverändert, ein neuer Betrag kann dann aber neue Einträge ergeben, und die alten bleiben im Kalender, bis sie dort gelöscht werden.
 
 ---
 
